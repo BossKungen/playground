@@ -1,7 +1,7 @@
 # Coin Battle – spec, version 1
 
 ## Idén i en mening
-Upp till fem spelare styr varsin gubbe på **samma skärm** med **mobilen som handkontroll**. Plocka flest mynt på 30 sekunder, frys de andra med snöbollar och akta dig för bomberna!
+Upp till fem spelare styr varsin gubbe på **samma skärm** med **mobilen som handkontroll**. Plocka flest mynt och diamanter på 30 sekunder, frys de andra med snöbollar och akta dig för bomberna!
 
 ---
 
@@ -13,7 +13,7 @@ Upp till fem spelare styr varsin gubbe på **samma skärm** med **mobilen som ha
 
 ## Datorn: spelplanen
 - En arena sedd **ovanifrån**, ganska öppen men med **väggar som en enkel labyrint**, så att man kan välja väg och gömma sig.
-- Grafik från Kenney (samma paket som Platforms): figurer i **fem färger** (grön, beige, rosa, lila och gul), mynt och bomber.
+- Grafik från Kenney (samma paket som Platforms): figurer i **fem färger** (grön, beige, rosa, lila och gul), mynt, diamant och bomber.
 - Varje gubbe har sitt **namn** ovanför sig.
 - Överst: **tid kvar** och **poäng** för alla spelare.
 
@@ -24,12 +24,13 @@ Upp till fem spelare styr varsin gubbe på **samma skärm** med **mobilen som ha
 
 - Mobilen visar ditt namn och din figur i rätt färg, och dina poäng.
 - En mätare på ❄️-knappen visar när du kan kasta igen.
-- Mobilen **vibrerar** när du tar ett mynt, blir frusen eller träffas av en bomb (om mobilen kan det).
+- Mobilen **vibrerar** när du tar ett mynt eller en diamant, blir frusen eller träffas av en bomb (om mobilen kan det).
 
-## Mynt
-- Det finns alltid **5 mynt** på planen.
+## Mynt och diamant
+- Det finns alltid **10 mynt** på planen.
 - När någon tar ett mynt dyker ett nytt upp på ett **slumpat ställe**, dock inte precis bredvid en spelare.
 - Ett mynt = **+1 poäng**.
+- Det finns också **en diamant 💎**, värd **5 poäng**. När någon tar den dyker en ny upp på ett annat slumpat ställe efter **3 sekunder** (förslag), så att alla hinner se var den hamnar och springa dit.
 
 ## Snöbollar och frysning
 | Vad händer | Följd |
@@ -56,7 +57,7 @@ Upp till fem spelare styr varsin gubbe på **samma skärm** med **mobilen som ha
 - **Spela igen** med samma spelare, utan att någon behöver koppla upp sig på nytt.
 
 ## Inställningar (`INST`)
-Högst upp i koden: speltid, antal mynt, antal bomber, frystider, hur ofta man kan kasta, bombernas tid och hur långt explosionen når, samt hur snabbt gubbarna springer.
+Högst upp i koden: speltid, antal mynt, diamantens värde, antal bomber, frystider, hur ofta man kan kasta, bombernas tid och hur långt explosionen når, samt hur snabbt gubbarna springer.
 
 ## Arenan
 Labyrinten ritas med tecken, som banorna i Platforms, i en egen fil. Då kan man lätt rita nya arenor.
@@ -68,7 +69,7 @@ Labyrinten ritas med tecken, som banorna i Platforms, i en egen fil. Då kan man
 
 ## Idéer till version 2 (inte nu)
 - Fler arenor att välja mellan
-- Specialmynt (guldmynt +5, snabbhet, sköld)
+- Fler specialsaker (snabbhet, sköld, extra snöbollar)
 - Lag: två mot två
 - Fler än 5 spelare (fler färger)
 - Ljud och musik på den stora skärmen
