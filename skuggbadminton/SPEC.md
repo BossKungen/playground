@@ -13,10 +13,12 @@ Ställ dig framför kameran med en riktig racket. Fjäderbollar flyger mot dig p
 ### Vilket slag?
 | | Hur spelet ser det |
 |---|---|
-| **Forehand** | Handleden svingas på racketsidan av kroppen (höger sida för högerhänta) |
-| **Backhand** | Handleden svingas över till andra sidan av kroppen |
+| **Forehand** | Racketen svingar **mot andra sidan** av kroppen (för högerhänta: från höger mot vänster) |
+| **Backhand** | Racketen svingar **mot racketsidan** (för högerhänta: från vänster mot höger) |
 | **Högt** | Handleden är över axelhöjd när slaget går som snabbast |
 | **Lågt** | Handleden är under armbågshöjd när slaget går som snabbast |
+
+**Bakåtsvingen räknas inte.** Ett slag består ofta av en bakåtsving och sedan själva slaget framåt. Spelet väntar en kort stund efter varje sving och behåller bara den snabbaste, alltså slaget.
 
 Det ger fyra slag: **hög forehand, hög backhand, låg forehand och låg backhand.**
 
