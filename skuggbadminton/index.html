@@ -142,8 +142,7 @@ const INST = {
   slutFart: 1.8,          // … och slutar när den är långsammare än så
   minToppFart: 6,         // långsammare slag än så räknas inte
   hogLagGrans: 0.35,      // handleden ovanför axellinjen + så här mycket = högt slag, annars lågt
-  backhandGrans: 0.0,     // reserv: handleden förbi kroppens mittlinje (åt andra hållet) = backhand
-  riktningsGrans: 0.4,    // svingar racketen så här långt i sidled mot racketsidan = backhand, mot andra sidan = forehand
+  backhandGrans: 0.0,     // armen pekar mot andra sidan (från racketaxeln räknat) mer än så här = backhand
   vantaEfterSving: 0.35,  // sekunder vi väntar på en snabbare sving (så att bakåtsvingen inte räknas)
   ringRadie: 1.3,         // hur nära ringen racketen måste passera
   racketLangd: 1.2,       // racketens huvud räknas ut genom att förlänga underarmen så här mycket
@@ -350,8 +349,8 @@ function lasKropp(punkter, tid) {
   const mitt = { x: (vAxel.x + hAxel.x) / 2, y: (vAxel.y + hAxel.y) / 2 };
   const handled = P[r.handled], armbage = P[r.armbage];
   // racketsidan: åt vilket håll på skärmen racketarmens axel sitter
-  // racketsidan på skärmen: höger för högerhänta (bilden är spegelvänd). Den ändras inte när man vrider kroppen.
-  const sida = hand === "hoger" ? 1 : -1;
+  // racketsidan på skärmen: åt vilket håll racketaxeln sitter när man står still
+  const sida = sidaRef || Math.sign(P[r.axel].x - mitt.x) || 1;
   // racketens huvud: från färgen om den syns, annars en gissning (förlängd underarm)
   let racket = {
     x: handled.x + (handled.x - armbage.x) * INST.racketLangd,
@@ -359,7 +358,7 @@ function lasKropp(punkter, tid) {
   };
   let racketKalla = "gissning";
   if (racketFarg.hittad) { racket = { x: racketFarg.x, y: racketFarg.y }; racketKalla = "farg"; }
-  return { P, mitt, axelBredd, sida, handled, armbage, racket, racketKalla, tid,
+  return { P, mitt, axelBredd, sida, handled, armbage, racket, racketKalla, tid, racketAxel: P[r.axel],
            syns: vAxel.syns > 0.5 && hAxel.syns > 0.5 && handled.syns > 0.3 };
 }
 
@@ -370,6 +369,7 @@ let senasteSlag = null;    // det senast avslutade slaget
 let fartNu = 0;            // handledens fart i axelbredder per sekund
 let forraFargPunkt = null;
 let mittRef = null;        // kroppens mitt när man står still (vid sving vrider man sig)
+let sidaRef = null;        // +1 om racketaxeln syns till höger på skärmen, −1 om till vänster
 let vantandeSlag = null;   // ett slag som väntar ifall en snabbare sving kommer direkt efter
 
 function uppdateraSlag(k) {
@@ -392,6 +392,7 @@ function uppdateraSlag(k) {
   if (fartNu < 1.5 && k.axelBredd > 20) {
     axelRef = axelRef * 0.95 + k.axelBredd * 0.05;
     mittRef = mittRef ? { x: mittRef.x * 0.9 + k.mitt.x * 0.1, y: mittRef.y * 0.9 + k.mitt.y * 0.1 } : { ...k.mitt };
+    if (Math.abs(k.racketAxel.x - k.mitt.x) > axelRef * 0.25) sidaRef = Math.sign(k.racketAxel.x - k.mitt.x);
   }
 
   spar.push({ x: k.racket.x, y: k.racket.y, tid: k.tid });
@@ -405,7 +406,7 @@ function uppdateraSlag(k) {
     sving.handBana.push({ x: k.handled.x, y: k.handled.y });
     const mitt = mittRef || k.mitt;
     sving.bilder.push({ fart: fartNu, handledX: k.handled.x, handledY: k.handled.y, mittX: mitt.x, mittY: mitt.y, sida: k.sida, tid: k.tid,
-                        rx: k.racketKalla === "farg" ? k.racket.x : k.handled.x });
+                        rx: k.racketKalla === "farg" ? k.racket.x : k.handled.x, axelX: k.racketAxel.x });
     if (fartNu > sving.toppFart) sving.toppFart = fartNu;
     if (fartNu < INST.slutFart || k.tid - sving.start > 900) {
       const s = sving;
@@ -424,17 +425,18 @@ function uppdateraSlag(k) {
   }
 }
 
+// Forehand eller backhand: åt vilket håll pekar armen (från racketaxeln till handleden)?
+// Högerhänt: pekar armen åt höger är det forehand, pekar den åt vänster är det backhand. Vänsterhänt tvärtom.
+function armPekar(handledX, axelX, sida) {
+  return (handledX - axelX) * sida / axelRef;   // + = mot racketsidan, − = mot andra sidan
+}
+
 function klassificera(t) {
-  const iSidled = (t.handledX - t.mittX) * t.sida / axelRef;   // + = racketsidan, − = andra sidan
+  const arm = t.arm;
   const hojd = (t.handledY - t.mittY) / axelRef;                // − = ovanför axlarna
-  // Åt vilket håll svingar racketen? Forehand går mot andra sidan av kroppen, backhand mot racketsidan.
-  const riktning = t.riktning;
-  let forehand;
-  if (riktning < -INST.riktningsGrans) forehand = true;
-  else if (riktning > INST.riktningsGrans) forehand = false;
-  else forehand = iSidled > INST.backhandGrans;   // svingen gick mest rakt – titta på var handleden är
+  const forehand = arm > -INST.backhandGrans;
   const hog = hojd < INST.hogLagGrans;
-  return { typ: (hog ? "hog" : "lag") + "-" + (forehand ? "forehand" : "backhand"), iSidled, hojd, riktning };
+  return { typ: (hog ? "hog" : "lag") + "-" + (forehand ? "forehand" : "backhand"), arm, hojd };
 }
 
 function kmh(toppFart) {
@@ -445,12 +447,10 @@ function slagKlart(s) {
   // medelvärdet av de snabbaste bilderna i svingen = där träffen sker
   const snabba = s.bilder.filter(b => b.fart >= s.toppFart * 0.7);
   const medel = (falt) => snabba.reduce((summa, b) => summa + b[falt], 0) / snabba.length;
-  // hur långt racketen (eller handleden) rörde sig i sidled under den snabba delen
-  const forsta = s.bilder.indexOf(snabba[0]), sista = s.bilder.indexOf(snabba[snabba.length - 1]);
-  const fran = s.bilder[Math.max(0, forsta - 1)], till = s.bilder[sista];
-  const riktning = (till.rx - fran.rx) * snabba[0].sida / axelRef;
+  const sida = snabba[0].sida;
+  const arm = snabba.reduce((summa, b) => summa + armPekar(b.handledX, b.axelX, sida), 0) / snabba.length;
   s.topp = { handledX: medel("handledX"), handledY: medel("handledY"), mittX: medel("mittX"), mittY: medel("mittY"),
-             sida: snabba[0].sida, tid: medel("tid"), riktning };
+             sida, tid: medel("tid"), arm };
   const k = klassificera(s.topp);
   senasteSlag = { ...k, kmh: kmh(s.toppFart), tid: s.topp.tid, bana: s.bana, handBana: s.handBana, visas: 1.6, toppFart: s.toppFart };
   if (lage === "spel") bedomSlag(senasteSlag);
@@ -760,11 +760,14 @@ function ritaKalibrering() {
   if (senasteSlag) {
     rader.push("Senaste slag: " + SLAG[senasteSlag.typ].namn);
     rader.push("  toppfart: " + senasteSlag.toppFart.toFixed(1) + "  →  " + senasteSlag.kmh + " km/h");
-    rader.push("  riktning: " + senasteSlag.riktning.toFixed(2) + "  (backhand om > " + INST.riktningsGrans + ", forehand om < −" + INST.riktningsGrans + ")");
-    rader.push("  i sidled: " + senasteSlag.iSidled.toFixed(2) + "  (används bara om riktningen är oklar)");
+    rader.push("  armen pekade: " + senasteSlag.arm.toFixed(2) + "  (+ = forehandsidan, − = backhandsidan)");
     rader.push("  höjd: " + senasteSlag.hojd.toFixed(2) + "  (högt om < " + INST.hogLagGrans + ")");
   }
-  if (k) rader.push("Synlig: " + (k.syns ? "ja" : "nej"));
+  if (k) {
+    const nu = armPekar(k.handled.x, k.racketAxel.x, k.sida);
+    rader.push("Armen pekar NU: " + nu.toFixed(2) + " → " + (nu > -INST.backhandGrans ? "FOREHAND" : "BACKHAND") + "-sidan");
+    rader.push("Synlig: " + (k.syns ? "ja" : "nej") + "   racketsida på skärmen: " + (k.sida > 0 ? "höger" : "vänster"));
+  }
   rader.push("Racketfärg: " + (!farg ? "ingen vald" : racketFarg.hittad ? "hittad (" + racketFarg.pixlar + " px)" : "syns inte (" + racketFarg.pixlar + " px)"));
   ctx.font = "18px ui-monospace, Menlo, monospace";
   ctx.textAlign = "left";
@@ -777,7 +780,7 @@ function ritaKalibrering() {
     ctx.strokeStyle = "rgba(255, 255, 255, 0.6)";
     const yGrans = (mittRef || k.mitt).y + INST.hogLagGrans * axelRef;
     ctx.beginPath(); ctx.moveTo(0, yGrans); ctx.lineTo(B, yGrans); ctx.stroke();
-    const xGrans = (mittRef || k.mitt).x + INST.backhandGrans * axelRef * k.sida;
+    const xGrans = k.racketAxel.x - INST.backhandGrans * axelRef * k.sida;
     ctx.beginPath(); ctx.moveTo(xGrans, 0); ctx.lineTo(xGrans, H); ctx.stroke();
     ctx.setLineDash([]);
   }

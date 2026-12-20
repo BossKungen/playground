@@ -13,8 +13,8 @@ Ställ dig framför kameran med en riktig racket. Fjäderbollar flyger mot dig p
 ### Vilket slag?
 | | Hur spelet ser det |
 |---|---|
-| **Forehand** | Racketen svingar **mot andra sidan** av kroppen (för högerhänta: från höger mot vänster) |
-| **Backhand** | Racketen svingar **mot racketsidan** (för högerhänta: från vänster mot höger) |
+| **Forehand** | Armen (från racketaxeln till handleden) **pekar åt racketsidan** i slaget, alltså åt höger för högerhänta |
+| **Backhand** | Armen **pekar åt andra sidan**, alltså åt vänster för högerhänta |
 | **Högt** | Handleden är över axelhöjd när slaget går som snabbast |
 | **Lågt** | Handleden är under armbågshöjd när slaget går som snabbast |
 
