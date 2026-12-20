@@ -8,8 +8,11 @@ playground/
 ├── badminton/
 │   ├── index.html      ← badmintonspelet
 │   └── SPEC.md         ← planen för spelet
-└── lunar-lander/
-    ├── index.html      ← Lunar Lander
+├── lunar-lander/
+│   ├── index.html      ← Lunar Lander
+│   └── SPEC.md         ← planen för spelet
+└── blitzen/
+    ├── index.html      ← Blitzen
     └── SPEC.md         ← planen för spelet
 ```
 
@@ -70,3 +73,18 @@ Ett retrospel i VIC-20-stil. Styr rymdskeppet så att det landar mitt på platta
 - **KRASCH!**: du förlorar ett liv och det går lite långsammare
 
 Inställningarna finns i `INST` högst upp i `lunar-lander/index.html`, och kamerans i `KAMERA` längst ner.
+
+---
+
+## ✈️ Blitzen – Pappas retrospel del 2
+
+Planet sjunker en rad för varje varv över staden. Bomba bort alla hus så att du kan landa. Se `blitzen/SPEC.md`.
+
+| Tangent | Vad händer |
+|---|---|
+| Mellanslag | Släpp en bomb (bara en i luften åt gången) |
+
+- Varje bomb förstör 2–5 våningar: 10 poäng × nivå per våning
+- Landning: 100 × nivå i bonus, och sedan nästa nivå med högre hus och snabbare plan
+- Krockar du med ett hus är det game over
+- En "provpilot" i koden testar att varje stad går att klara innan den visas
