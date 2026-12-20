@@ -5,6 +5,7 @@ En egen spelhall. Startsidan (`index.html`) visar alla spel, och varje spel ligg
 ```
 playground/
 ├── index.html          ← startsidan med alla spel
+├── instruktioner.html  ← "Börja här": instruktioner, länkar och uppdrag
 ├── badminton/
 │   ├── index.html      ← badmintonspelet
 │   └── SPEC.md         ← planen för spelet

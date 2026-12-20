@@ -69,14 +69,50 @@
   .kort.nytt .bild { color: #3a4060; }
 
   footer { text-align: center; margin-top: 56px; opacity: 0.45; font-size: 14px; }
+
+  /* ikonen som leder till instruktionerna */
+  .info {
+    position: fixed; top: 16px; right: 18px;
+    width: 44px; height: 44px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: #1c2033; color: #eef0f7; text-decoration: none;
+    font-size: 22px; font-weight: bold;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+    transition: transform 0.15s, background 0.15s;
+  }
+  .info:hover { transform: scale(1.1); background: #2f3554; }
+
+  /* rutan som bara visas på mobilen */
+  .mobil {
+    display: none;
+    max-width: 1000px; margin: 0 auto 32px;
+    background: #1c2033; border: 2px solid #ff5d8f; border-radius: 16px;
+    padding: 18px 20px; text-align: center;
+  }
+  .mobil h2 { margin: 0 0 6px; font-size: 20px; }
+  .mobil p { margin: 0 0 12px; opacity: 0.8; }
+  .mobil button {
+    font: inherit; font-size: 16px; font-weight: bold; cursor: pointer;
+    padding: 12px 20px; border: none; border-radius: 10px;
+    background: linear-gradient(90deg, #ffb627, #ff5d8f); color: #11131f;
+  }
+  @media (pointer: coarse) and (max-width: 900px) { .mobil { display: block; } }
 </style>
 </head>
 <body>
+
+<a class="info" href="instruktioner.html" title="Instruktioner">?</a>
 
 <header>
   <h1>PLAYGROUND</h1>
   <p>Välj ett spel</p>
 </header>
+
+<div class="mobil">
+  <h2>Spelen spelas på datorn 🖥️</h2>
+  <p>Öppna <b>bosskungen.github.io/playground</b> på datorn, eller skicka länken till dig själv.</p>
+  <button id="dela">Skicka länken till mig själv</button>
+</div>
 
 <main class="hall" id="hall"></main>
 
@@ -130,6 +166,15 @@ for (const spel of SPEL) {
       </div>
     </a>`);
 }
+
+// knappen på mobilen: öppnar telefonens dela-meny (sms, mejl, AirDrop …)
+document.getElementById("dela").addEventListener("click", async () => {
+  const lank = "https://bosskungen.github.io/playground/";
+  try {
+    if (navigator.share) await navigator.share({ title: "Playground", url: lank });
+    else { await navigator.clipboard.writeText(lank); alert("Länken är kopierad!"); }
+  } catch (e) {}
+});
 
 // en tom plats som väntar på nästa spel
 hall.insertAdjacentHTML("beforeend", `

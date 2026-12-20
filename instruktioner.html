@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Playground – instruktioner</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background:
+      radial-gradient(circle at 20% 0%, #2a2f6b 0%, transparent 45%),
+      radial-gradient(circle at 90% 100%, #5b1f5e 0%, transparent 40%),
+      #11131f;
+    background-attachment: fixed;
+    color: #eef0f7;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    line-height: 1.55;
+    padding: 56px 20px 80px;
+  }
+  main { max-width: 720px; margin: 0 auto; }
+  .tillbaka {
+    position: fixed; top: 14px; left: 16px;
+    color: #eef0f7; text-decoration: none; font-size: 15px; opacity: 0.75;
+  }
+  .tillbaka:hover { opacity: 1; }
+  h1 {
+    margin: 0 0 6px;
+    font-size: clamp(34px, 6vw, 52px);
+    letter-spacing: 0.06em;
+    background: linear-gradient(90deg, #ffb627, #ff5d8f, #4fc3f7);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .ingress { font-size: 19px; opacity: 0.85; margin: 0 0 36px; }
+  section {
+    background: #1c2033;
+    border-radius: 16px;
+    padding: 22px 26px;
+    margin-bottom: 22px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  }
+  h2 { margin: 0 0 12px; font-size: 22px; }
+  ul, ol { margin: 0; padding-left: 22px; }
+  li { margin: 6px 0; }
+  a { color: #4fc3f7; }
+  code {
+    background: #2b3048; padding: 1px 6px; border-radius: 4px;
+    font-size: 0.92em;
+  }
+  .lankar { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+  .lank {
+    display: block; padding: 14px 16px; border-radius: 12px;
+    background: #262b44; color: inherit; text-decoration: none;
+    transition: transform 0.15s, background 0.15s;
+  }
+  .lank:hover { transform: translateY(-3px); background: #2f3554; }
+  .lank b { display: block; font-size: 17px; }
+  .lank span { font-size: 14px; opacity: 0.7; overflow-wrap: anywhere; }
+  .uppdrag li { list-style: none; margin-left: -22px; padding: 8px 0; }
+  .exempel {
+    background: #262b44; border-left: 3px solid #ff5d8f;
+    padding: 10px 14px; border-radius: 6px; margin: 10px 0; font-style: italic;
+  }
+  .tips { opacity: 0.75; font-size: 15px; margin-top: 10px; }
+</style>
+</head>
+<body>
+
+<a class="tillbaka" href="index.html">← Spelhallen</a>
+
+<main>
+  <h1>BÖRJA HÄR</h1>
+  <p class="ingress">Det här är din spelhall. Alla spel här är byggda med kod och AI, och nu är det din tur att bygga vidare.</p>
+
+  <section>
+    <h2>🎮 Spela</h2>
+    <ul>
+      <li><b>Badminton:</b> spela mot datorn. Smasha, droppa och slå rekord i bollduell.</li>
+      <li><b>Lunar Lander:</b> pappas spel från VIC-20. Prova att styra med handen framför kameran!</li>
+      <li><b>Blitzen:</b> bomba bort staden innan planet kraschar.</li>
+    </ul>
+    <p class="tips">Spelen styrs med tangentbordet, så de spelas på datorn. Lägg till Playground som bokmärke där.</p>
+  </section>
+
+  <section>
+    <h2>🔗 Länkar</h2>
+    <div class="lankar">
+      <a class="lank" href="https://github.com/BossKungen/playground" target="_blank" rel="noopener">
+        <b>GitHub</b><span>All kod till spelhallen</span>
+      </a>
+      <a class="lank" href="https://claude.ai" target="_blank" rel="noopener">
+        <b>Claude</b><span>AI:n vi bygger med (tillsammans med pappa)</span>
+      </a>
+      <a class="lank" href="https://bosskungen.github.io/playground/" target="_blank" rel="noopener">
+        <b>Spelhallen</b><span>bosskungen.github.io/playground</span>
+      </a>
+    </div>
+  </section>
+
+  <section>
+    <h2>🛠️ Så är det uppbyggt</h2>
+    <p>Varje spel har en egen mapp på GitHub med två viktiga filer:</p>
+    <ul>
+      <li><code>index.html</code> är själva spelet: grafik, regler och ljud i en enda fil.</li>
+      <li><code>SPEC.md</code> är planen, alltså hur spelet ska fungera, skriven innan det byggdes.</li>
+    </ul>
+    <p class="tips">Högst upp i varje spel finns <code>INST</code>, där alla inställningar finns samlade. Där är det lättast att börja ändra.</p>
+  </section>
+
+  <section>
+    <h2>🤖 Så bygger vi med Claude</h2>
+    <ol>
+      <li><b>Beskriv</b> vad du vill ändra eller bygga, så tydligt du kan.</li>
+      <li>Claude skriver koden och <b>sparar den på GitHub</b>.</li>
+      <li>Vänta en minut eller två och ladda om spelhallen. Nu är ändringen med!</li>
+      <li><b>Testa.</b> Blev det som du tänkt? Om inte, beskriv vad som är fel.</li>
+      <li><b>En sak i taget.</b> Små steg är lättare att testa än stora.</li>
+    </ol>
+    <div class="exempel">"I Blitzen: lägg till en extra bomb som belöning om man förstör ett helt hus med en enda bomb."</div>
+    <div class="exempel">"I badmintonspelet: gör så att datorn blir svårare för varje poäng den förlorar."</div>
+    <p class="tips">Går något sönder gör det inget. GitHub sparar varje version, så man kan alltid gå tillbaka.</p>
+  </section>
+
+  <section>
+    <h2>🚀 Dina uppdrag</h2>
+    <ul class="uppdrag">
+      <li>🟢 <b>Uppdrag 1:</b> Ändra inställningarna i ett spel. Gör badmintonbollen tyngre, eller planet i Blitzen snabbare.</li>
+      <li>🟡 <b>Uppdrag 2:</b> Gör kamerastyrningen i Lunar Lander till din egen. Kanske ska man luta huvudet eller gapa för att störtdyka?</li>
+      <li>🔴 <b>Uppdrag 3:</b> Fyll den tomma platsen i spelhallen. Skriv en spec för ditt eget spel och bygg det!</li>
+    </ul>
+  </section>
+</main>
+
+</body>
+</html>
