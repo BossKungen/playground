@@ -62,9 +62,11 @@ Ett retrospel i VIC-20-stil. Styr rymdskeppet så att det landar mitt på platta
 | ← → | Flytta skeppet |
 | Mellanslag | Störtdyk (mer poäng, men man kan inte styra längre) |
 
+**Kamerastyrning:** tryck på "Starta kameran". Flytta handen åt sidan för att styra, och knyt näven för att starta eller störtdyka.
+
 - **BULLSEYE!** (exakt i mitten): 100 × nivå + störtdykningsbonus
 - **SNYGGT!** (en ruta fel): 50 × nivå + störtdykningsbonus
 - **PUH, NÄRA!** (två rutor fel): inga poäng, men du överlever
 - **KRASCH!**: du förlorar ett liv och det går lite långsammare
 
-Inställningarna finns i `INST` högst upp i `lunar-lander/index.html`.
+Inställningarna finns i `INST` högst upp i `lunar-lander/index.html`, och kamerans i `KAMERA` längst ner.

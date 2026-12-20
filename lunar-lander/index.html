@@ -28,13 +28,34 @@
     color: #9af7fd; text-decoration: none; font-size: 15px; opacity: 0.75;
   }
   .tillbaka:hover { opacity: 1; }
+
+  /* ---------- kameran ---------- */
+  #kameraRuta {
+    position: fixed; right: 16px; bottom: 16px;
+    background: #111; border: 2px solid #2a2466; border-radius: 8px;
+    padding: 8px; text-align: center; font-size: 13px;
+  }
+  #forhandsvisning { width: 240px; height: 180px; display: block; border-radius: 4px; background: #000; }
+  #kameraStatus { margin-top: 6px; min-height: 16px; }
+  #startaKamera {
+    margin-top: 6px; padding: 8px 14px; font: inherit; font-size: 14px; cursor: pointer;
+    background: #44e239; color: #000; border: none; border-radius: 4px;
+  }
 </style>
 </head>
 <body>
 
 <a class="tillbaka" href="../index.html">← Alla spel</a>
 <canvas id="spel"></canvas>
-<div class="hjalp">← → styr &nbsp;·&nbsp; MELLANSLAG = störtdyk</div>
+<div class="hjalp">← → styr &nbsp;·&nbsp; MELLANSLAG = störtdyk<br>
+KAMERA: flytta handen åt sidan = styr &nbsp;·&nbsp; knyt näven = störtdyk / starta</div>
+
+<div id="kameraRuta">
+  <canvas id="forhandsvisning" width="240" height="180"></canvas>
+  <div id="kameraStatus">Kameran är av</div>
+  <button id="startaKamera">Starta kameran</button>
+  <video id="video" playsinline muted style="display:none"></video>
+</div>
 
 <script>
 // =====================================================================
@@ -619,6 +640,147 @@ function loop(nu) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+</script>
+
+<script type="module">
+// =====================================================================
+//  KAMERASTYRNING
+//  En AI-modell från Google (MediaPipe) hittar 21 punkter på handen
+//  i kamerabilden. Vi använder dem för att styra skeppet.
+// =====================================================================
+import { FilesetResolver, HandLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/vision_bundle.mjs";
+
+const KAMERA = {
+  vansterKant: 0.2,   // handen här (0–1 i bilden) = skeppet längst till vänster
+  hogerKant: 0.8,     // handen här = skeppet längst till höger
+  stegTid: 0.07,      // sekunder mellan varje steg skeppet tar mot handen
+  naveGrans: 1.25,    // lägre = man måste knyta näven hårdare
+  naveTid: 0.15,      // hur länge näven måste hållas (sekunder)
+};
+
+const video = document.getElementById("video");
+const vy = document.getElementById("forhandsvisning");
+const vctx = vy.getContext("2d");
+const status = document.getElementById("kameraStatus");
+const knapp = document.getElementById("startaKamera");
+
+let handHittare = null;
+let malKolumn = null;
+let stegTimer = 0;
+let naveSedan = null;
+let naveAnvand = false;
+let senasteVideoTid = -1;
+let forraTid = performance.now();
+
+knapp.addEventListener("click", async () => {
+  knapp.disabled = true;
+  startaLjud();
+  try {
+    status.textContent = "Startar kameran…";
+    video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+    await video.play();
+
+    status.textContent = "Laddar AI-modellen…";
+    const filer = await FilesetResolver.forVisionTasks(
+      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/wasm");
+    const modell = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
+    try {
+      handHittare = await HandLandmarker.createFromOptions(filer, {
+        baseOptions: { modelAssetPath: modell, delegate: "GPU" }, runningMode: "VIDEO", numHands: 1 });
+    } catch (e) {
+      handHittare = await HandLandmarker.createFromOptions(filer, {
+        baseOptions: { modelAssetPath: modell, delegate: "CPU" }, runningMode: "VIDEO", numHands: 1 });
+    }
+    knapp.style.display = "none";
+    status.textContent = "Visa handen för kameran";
+    requestAnimationFrame(kameraLoop);
+  } catch (e) {
+    status.textContent = "Fel: " + e.message;
+    knapp.disabled = false;
+  }
+});
+
+function avstand(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+// Är handen knuten? Jämför fingertopparnas avstånd till handleden med handflatans storlek.
+function arNave(p) {
+  const handflata = avstand(p[0], p[9]);
+  const toppar = [8, 12, 16, 20].map(i => avstand(p[i], p[0]));
+  const snitt = toppar.reduce((a, b) => a + b, 0) / toppar.length;
+  return snitt / handflata < KAMERA.naveGrans;
+}
+
+function flytta(riktning) {
+  if (lage !== "spel" || dyker) return;
+  const nyX = skepp.x + riktning;
+  let fritt = nyX >= 0 && nyX <= KOL - 3;
+  for (let k = nyX; fritt && k < nyX + 3; k++) if (skepp.y >= markTopp(k)) fritt = false;
+  if (fritt) skepp.x = nyX;
+}
+
+function naveKommando() {
+  if (lage === "start") { nyttSpel(); return; }
+  if (lage === "spel" && !dyker) { dyker = true; fallTimer = 0; LJUD.dyk(); }
+}
+
+function kameraLoop(nu) {
+  const dt = Math.min((nu - forraTid) / 1000, 0.1);
+  forraTid = nu;
+
+  // rita kamerabilden spegelvänd
+  vctx.save();
+  vctx.translate(vy.width, 0);
+  vctx.scale(-1, 1);
+  vctx.drawImage(video, 0, 0, vy.width, vy.height);
+  vctx.restore();
+
+  // zonen där handen styr
+  vctx.strokeStyle = "rgba(77,240,255,0.5)";
+  vctx.strokeRect(KAMERA.vansterKant * vy.width, 2, (KAMERA.hogerKant - KAMERA.vansterKant) * vy.width, vy.height - 4);
+
+  if (video.currentTime !== senasteVideoTid) {
+    senasteVideoTid = video.currentTime;
+    const svar = handHittare.detectForVideo(video, nu);
+
+    if (svar.landmarks.length > 0) {
+      const p = svar.landmarks[0];
+      const handX = 1 - p[9].x; // spegelvänd, punkt 9 = mitten av handen
+      const andel = (handX - KAMERA.vansterKant) / (KAMERA.hogerKant - KAMERA.vansterKant);
+      malKolumn = Math.max(0, Math.min(KOL - 3, Math.round(andel * (KOL - 3))));
+
+      const nave = arNave(p);
+      if (nave) {
+        if (naveSedan === null) naveSedan = nu;
+        if (!naveAnvand && (nu - naveSedan) / 1000 >= KAMERA.naveTid) { naveKommando(); naveAnvand = true; }
+      } else {
+        naveSedan = null;
+        naveAnvand = false;
+      }
+
+      // rita handens punkter
+      vctx.fillStyle = nave ? "#ff5d5d" : "#44e239";
+      for (const punkt of p) {
+        vctx.fillRect((1 - punkt.x) * vy.width - 2, punkt.y * vy.height - 2, 4, 4);
+      }
+      status.textContent = nave ? "NÄVE!" : "Hand hittad – styr kolumn " + malKolumn;
+    } else {
+      malKolumn = null;
+      naveSedan = null;
+      naveAnvand = false;
+      status.textContent = "Ingen hand syns";
+    }
+  }
+
+  // skeppet tar ett steg i taget mot handens kolumn
+  stegTimer += dt;
+  if (malKolumn !== null && stegTimer >= KAMERA.stegTid) {
+    stegTimer = 0;
+    if (malKolumn < skepp.x) flytta(-1);
+    else if (malKolumn > skepp.x) flytta(1);
+  }
+
+  requestAnimationFrame(kameraLoop);
+}
 </script>
 </body>
 </html>

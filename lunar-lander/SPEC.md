@@ -33,6 +33,16 @@ Tre rutor brett: en cirkel i mitten och ett liggande T på varje sida.
 
 Ingen broms och inget bränsle i version 1.
 
+### Kamerastyrning
+Tryck på **"Starta kameran"** nere till höger. En AI-modell från Google (MediaPipe) hittar handen i kamerabilden.
+
+| Rörelse | Vad händer |
+|---|---|
+| Flytta handen åt sidan | Skeppet följer efter, en ruta i taget |
+| Knyt näven | Starta spelet (på startskärmen) / störtdyk |
+
+Kamerans inställningar finns i `KAMERA` längst ner i koden (känslighet, hur hårt man måste knyta näven och så vidare).
+
 ## En omgång
 1. Skeppet dyker upp på ett **slumpat ställe i översta raden**.
 2. Det faller **en rad i taget**. Tiden mellan varje rad bestäms av nivån (gravitationen).
@@ -85,4 +95,4 @@ Skeppet är 3 rutor och plattan 5 rutor, så skeppet kan hamna på fem olika sä
 - Vind som knuffar skeppet åt sidan
 - Plattor som blir mindre på högre nivåer
 - Två spelare som turas om
-- Styr med handen framför webbkameran
+- Andra sätt att styra med kameran, till exempel luta huvudet eller gapa för att störtdyka
