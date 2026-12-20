@@ -855,7 +855,8 @@ function loop(nu) {
       if (!boll || boll.status !== "flyger") {
         if (boll && (nu - boll.slut) / 1000 > INST.pausMellan) boll = null;
         if (!boll) { nastaBoll -= dt; if (nastaBoll <= 0) { nyBoll(); nastaBoll = 0.2; } }
-      } else if ((nu - boll.start) / 1000 > boll.flygTid + 0.45) {
+      } else if ((nu - boll.start) / 1000 > boll.flygTid + 0.45 + INST.vantaEfterSving + 0.25) {
+        // (vi väntar lite extra, eftersom spelet väntar en stund efter varje sving innan slaget bedöms)
         boll.status = "miss";
         boll.slut = nu;
         popup("MISS!", "#ff6b6b");
