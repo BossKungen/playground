@@ -5,8 +5,11 @@ En egen spelhall. Startsidan (`index.html`) visar alla spel, och varje spel ligg
 ```
 playground/
 ├── index.html          ← startsidan med alla spel
-└── badminton/
-    └── index.html      ← badmintonspelet
+├── badminton/
+│   └── index.html      ← badmintonspelet
+└── lunar-lander/
+    ├── index.html      ← Lunar Lander
+    └── SPEC.md         ← planen för spelet
 ```
 
 Spela på nätet: https://bosskungen.github.io/playground/
@@ -46,3 +49,21 @@ Högst upp i `badminton/index.html` finns `INST`, alla inställningar på ett st
 5. Egna färger, namn och klubbtröjor
 6. **Styr spelet med handen framför webbkameran**
 7. Din egen idé!
+
+---
+
+## 🚀 Lunar Lander – Pappas retrospel
+
+Ett retrospel i VIC-20-stil. Styr rymdskeppet så att det landar mitt på plattan. Se `lunar-lander/SPEC.md` för hela planen.
+
+| Tangent | Vad händer |
+|---|---|
+| ← → | Flytta skeppet |
+| Mellanslag | Störtdyk (mer poäng, men man kan inte styra längre) |
+
+- **BULLSEYE!** (exakt i mitten): 100 × nivå + störtdykningsbonus
+- **SNYGGT!** (en ruta fel): 50 × nivå + störtdykningsbonus
+- **PUH, NÄRA!** (två rutor fel): inga poäng, men du överlever
+- **KRASCH!**: du förlorar ett liv och det går lite långsammare
+
+Inställningarna finns i `INST` högst upp i `lunar-lander/index.html`.
