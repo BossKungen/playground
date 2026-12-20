@@ -51,9 +51,11 @@
   }
   #styrYta { position: absolute; left: 0; top: 60px; bottom: 0; width: 60%; }
   #bas, #knopp { position: absolute; border-radius: 50%; pointer-events: none; transform: translate(-50%, -50%); }
-  #bas { width: 150px; height: 150px; border: 3px solid rgba(255, 255, 255, 0.35); background: rgba(255, 255, 255, 0.06); }
-  #knopp { width: 70px; height: 70px; background: rgba(255, 255, 255, 0.8); }
-  #styrTips { position: absolute; left: 30%; top: 55%; transform: translate(-50%, -50%); opacity: 0.45; font-size: 18px; text-align: center; pointer-events: none; }
+  #bas { width: 170px; height: 170px; border: 3px solid rgba(255, 255, 255, 0.45); background: rgba(255, 255, 255, 0.08); }
+  #bas span { position: absolute; font-size: 22px; opacity: 0.7; transform: translate(-50%, -50%); }
+  #bas span.aktiv { opacity: 1; color: #ffd54f; text-shadow: 0 0 10px #ffd54f; }
+  #knopp { width: 72px; height: 72px; background: rgba(255, 255, 255, 0.85); box-shadow: 0 4px 12px rgba(0,0,0,0.4); }
+  #styrTips { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); opacity: 0.5; font-size: 15px; text-align: center; pointer-events: none; white-space: nowrap; }
   #kastKnapp {
     position: absolute; right: 8%; top: 55%; transform: translateY(-50%);
     width: 140px; height: 140px; border-radius: 50%; border: none; font-size: 60px;
@@ -91,9 +93,14 @@
   <div id="topp"><img id="figur" alt=""><span id="namn"></span><span id="poang">0</span></div>
   <div id="info">Du är med! Väntar på att spelet startar …</div>
   <div id="styrYta">
-    <div id="styrTips">Dra med tummen här<br>för att springa</div>
-    <div id="bas" class="doljd"></div>
-    <div id="knopp" class="doljd"></div>
+    <div id="bas">
+      <span data-r="upp" style="left:50%;top:16%">▲</span>
+      <span data-r="ner" style="left:50%;top:84%">▼</span>
+      <span data-r="vanster" style="left:16%;top:50%">◀</span>
+      <span data-r="hoger" style="left:84%;top:50%">▶</span>
+    </div>
+    <div id="knopp"></div>
+    <div id="styrTips">Dra med tummen för att springa</div>
   </div>
   <button id="kastKnapp">❄️</button>
   <div id="frusen" class="doljd">❄️ FRUSEN ❄️</div>
@@ -166,6 +173,7 @@ function taEmot(d) {
     ansluten = true;
     $("anslut").classList.add("doljd");
     $("kontroll").classList.remove("doljd");
+    placeraSpak(viloPlats());
     $("figur").src = "grafik/hud_player_" + d.farg + ".png";
     $("namn").textContent = d.namn;
     $("namn").style.color = d.fargKod;
@@ -201,11 +209,24 @@ function skicka(m) { if (conn && conn.open) { try { conn.send(m); } catch (e) {}
 const yta = $("styrYta"), bas = $("bas"), knopp = $("knopp");
 let spak = null, riktning = { x: 0, y: 0 }, senastSkickad = "";
 const RADIE = 60;
+// styrspaken syns alltid och vilar mitt på vänster sida. Rör man på skärmen flyttar den dit tummen är.
+function viloPlats() {
+  const r = yta.getBoundingClientRect();
+  return { x: r.width * 0.5, y: r.height * 0.55 };
+}
+function placeraSpak(p, dx = 0, dy = 0) {
+  bas.style.left = p.x + "px"; bas.style.top = p.y + "px";
+  knopp.style.left = p.x + dx + "px"; knopp.style.top = p.y + dy + "px";
+  const aktiv = dx > 5 ? "hoger" : dx < -5 ? "vanster" : dy > 5 ? "ner" : dy < -5 ? "upp" : "";
+  for (const el of bas.querySelectorAll("span")) el.classList.toggle("aktiv", el.dataset.r === aktiv);
+}
+placeraSpak(viloPlats());
+addEventListener("resize", () => { if (!spak) placeraSpak(viloPlats()); });
 yta.addEventListener("pointerdown", (e) => {
   e.preventDefault();
   const r = yta.getBoundingClientRect();
   spak = { id: e.pointerId, x: e.clientX - r.left, y: e.clientY - r.top };
-  for (const el of [bas, knopp]) { el.classList.remove("doljd"); el.style.left = spak.x + "px"; el.style.top = spak.y + "px"; }
+  placeraSpak(spak);
   $("styrTips").classList.add("doljd");
   try { yta.setPointerCapture(e.pointerId); } catch (err) {}
 });
@@ -217,15 +238,14 @@ yta.addEventListener("pointermove", (e) => {
   if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0;
   const l = Math.hypot(dx, dy);
   if (l > RADIE) { dx *= RADIE / l; dy *= RADIE / l; }
-  knopp.style.left = spak.x + dx + "px";
-  knopp.style.top = spak.y + dy + "px";
+  placeraSpak(spak, dx, dy);
   riktning = { x: dx / RADIE, y: dy / RADIE };
 });
 const slappa = (e) => {
   if (!spak || e.pointerId !== spak.id) return;
   spak = null;
   riktning = { x: 0, y: 0 };
-  bas.classList.add("doljd"); knopp.classList.add("doljd");
+  placeraSpak(viloPlats());
   skicka({ t: "styr", x: 0, y: 0 });
 };
 yta.addEventListener("pointerup", slappa);
@@ -258,6 +278,7 @@ addEventListener("keydown", (e) => {
 addEventListener("keyup", (e) => { tangenter[e.key] = false; tangentRiktning(); });
 function tangentRiktning() {
   if (spak) return;
+  setTimeout(() => placeraSpak(viloPlats(), riktning.x * RADIE, riktning.y * RADIE), 0);
   riktning = { x: (tangenter.ArrowRight ? 1 : 0) - (tangenter.ArrowLeft ? 1 : 0), y: (tangenter.ArrowDown ? 1 : 0) - (tangenter.ArrowUp ? 1 : 0) };
 }
 </script>
