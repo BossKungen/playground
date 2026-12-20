@@ -54,12 +54,12 @@ AI:n känner bara igen kroppen, inte racketen. Därför sätter man något i en 
 5. **Miss:** bollen faller till golvet.
 6. Bollarna kommer **lite tätare mot slutet** av de 30 sekunderna.
 
-### 🏆 Match till 11
+### 🏆 Match till 5
 - Datorn servar och slår tillbaka varje gång du träffar, så det blir en riktig **bollduell**.
 - **Missar du** får datorn poäng.
 - Datorn kan **slå i nätet eller ut**, och då får du poäng. Det blir vanligare ju längre bollduellen pågår och ju hårdare du slår.
 - Bollen kommer **snabbare** för varje slag i bollduellen.
-- Först till **11** vinner. Efter matchen visas resultat, längsta bollduell, antal träffar och hårdaste slag.
+- Först till **5** vinner. Efter matchen visas resultat, längsta bollduell, antal träffar och hårdaste slag.
 
 ## Poäng (30 sekunder)
 | Vad | Poäng |
