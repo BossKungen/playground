@@ -21,8 +21,14 @@ playground/
 │   ├── grafik/         ← bilder från Kenney (CC0)
 │   ├── ljud/           ← ljud från Kenney (CC0)
 │   └── SPEC.md         ← planen för spelet
-└── skuggbadminton/
-    ├── index.html      ← Skuggbadminton
+├── skuggbadminton/
+│   ├── index.html      ← Skuggbadminton
+│   └── SPEC.md         ← planen för spelet
+└── coin-battle/
+    ├── index.html      ← den stora skärmen (spelplanen)
+    ├── spelare.html    ← handkontrollen i mobilen
+    ├── arena.js        ← arenan, ritad med tecken
+    ├── lib/            ← PeerJS och en QR-kodsgenerator (MIT-licens)
     └── SPEC.md         ← planen för spelet
 ```
 
@@ -128,3 +134,20 @@ Ta en racket och ställ dig cirka 2 meter från kameran. AI:n (MediaPipe Pose fr
 - **Fritt läge:** slå vad du vill och se slagtyp och km/h
 - **Starta** genom att lyfta båda armarna
 - **Kalibrering:** knappen överst (eller tangenten K) visar AI:ns mätvärden och gränslinjerna för högt/lågt och forehand/backhand. Justera gränserna i `INST` högst upp i koden.
+
+---
+
+## 🪙 Coin Battle
+
+Ett partyspel för upp till 5 spelare. Spelet syns på datorn, och varje spelare styr sin gubbe med **mobilen som handkontroll**. Se `coin-battle/SPEC.md`.
+
+1. Öppna Coin Battle på datorn. En QR-kod och en rumskod visas.
+2. Kompisarna skannar QR-koden, skriver sitt namn och trycker *Gå med!*
+3. Tryck **Starta!** på datorn.
+
+- Mobilen: **styrspak** till vänster och **❄️ snöboll** till höger
+- Mynt +1, diamant +5, bomber −3
+- Snöbollsträff: fryser 3 sekunder. Krock: båda fryser 1 sekund.
+- **Spela med tangentbordet** (piltangenter + mellanslag) på datorn för att testa själv
+
+**Hur det fungerar:** mobilerna och datorn pratar direkt med varandra med **WebRTC** via biblioteket [PeerJS](https://peerjs.com). PeerJS gratisserver hjälper dem bara att hitta varandra. Alla behöver internet. Vissa nätverk, till exempel skolans, kan blockera det. Rita nya arenor i `coin-battle/arena.js`.

@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Coin Battle – handkontroll</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #141a2a; }
+  body {
+    color: #fff; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none;
+  }
+  .doljd { display: none !important; }
+
+  /* ---------- gå med ---------- */
+  #anslut {
+    height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; padding: 20px; text-align: center;
+  }
+  #anslut h1 {
+    margin: 0; font-size: 40px;
+    background: linear-gradient(90deg, #ffd54f, #ff9800, #ff5d8f);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  input {
+    font: 800 26px system-ui, sans-serif; text-align: center; width: min(80vw, 320px);
+    padding: 12px; border-radius: 14px; border: 3px solid #ffd54f; -webkit-user-select: text; user-select: text;
+  }
+  #anslut label { font-size: 15px; opacity: 0.8; margin-bottom: -8px; }
+  button.stor {
+    font: 900 24px system-ui, sans-serif; padding: 16px 40px; border: none; border-radius: 16px;
+    color: #141a2a; background: linear-gradient(90deg, #ffd54f, #ff9800);
+  }
+  #meddelande { min-height: 24px; font-size: 16px; opacity: 0.9; max-width: 340px; }
+
+  /* ---------- handkontrollen ---------- */
+  #kontroll { position: fixed; inset: 0; }
+  #topp {
+    position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px; padding-top: max(10px, env(safe-area-inset-top));
+    background: rgba(0, 0, 0, 0.3); font-weight: 800; font-size: 20px;
+  }
+  #topp img { width: 40px; height: 40px; }
+  #poang { margin-left: auto; color: #ffd54f; font-size: 26px; }
+  #info {
+    position: absolute; top: 72px; left: 0; right: 0; text-align: center;
+    font-size: 20px; font-weight: 800; opacity: 0.9; pointer-events: none;
+  }
+  #styrYta { position: absolute; left: 0; top: 60px; bottom: 0; width: 60%; }
+  #bas, #knopp { position: absolute; border-radius: 50%; pointer-events: none; transform: translate(-50%, -50%); }
+  #bas { width: 150px; height: 150px; border: 3px solid rgba(255, 255, 255, 0.35); background: rgba(255, 255, 255, 0.06); }
+  #knopp { width: 70px; height: 70px; background: rgba(255, 255, 255, 0.8); }
+  #styrTips { position: absolute; left: 30%; top: 55%; transform: translate(-50%, -50%); opacity: 0.45; font-size: 18px; text-align: center; pointer-events: none; }
+  #kastKnapp {
+    position: absolute; right: 8%; top: 55%; transform: translateY(-50%);
+    width: 140px; height: 140px; border-radius: 50%; border: none; font-size: 60px;
+    background: conic-gradient(#9be7ff 0deg, #9be7ff 360deg); color: #141a2a;
+    box-shadow: 0 0 0 6px rgba(155, 231, 255, 0.3);
+  }
+  #kastKnapp.tryckt { transform: translateY(-50%) scale(0.92); }
+  #frusen {
+    position: absolute; inset: 0; background: rgba(155, 231, 255, 0.55);
+    display: flex; align-items: center; justify-content: center; font-size: 48px; font-weight: 900;
+    color: #0d3a52; pointer-events: none;
+  }
+  #resultat {
+    position: absolute; inset: 0; background: rgba(20, 26, 42, 0.92);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center;
+  }
+  #resultat .stor { font-size: 64px; font-weight: 900; }
+</style>
+</head>
+<body>
+
+<!-- gå med i ett rum -->
+<div id="anslut">
+  <h1>COIN BATTLE</h1>
+  <label for="kodInput">Rumskod</label>
+  <input id="kodInput" inputmode="numeric" maxlength="4" placeholder="1234" autocomplete="off">
+  <label for="namnInput">Ditt namn</label>
+  <input id="namnInput" maxlength="10" placeholder="Namn" autocomplete="off">
+  <button id="gaMed" class="stor">Gå med!</button>
+  <div id="meddelande"></div>
+</div>
+
+<!-- handkontrollen -->
+<div id="kontroll" class="doljd">
+  <div id="topp"><img id="figur" alt=""><span id="namn"></span><span id="poang">0</span></div>
+  <div id="info">Du är med! Väntar på att spelet startar …</div>
+  <div id="styrYta">
+    <div id="styrTips">Dra med tummen här<br>för att springa</div>
+    <div id="bas" class="doljd"></div>
+    <div id="knopp" class="doljd"></div>
+  </div>
+  <button id="kastKnapp">❄️</button>
+  <div id="frusen" class="doljd">❄️ FRUSEN ❄️</div>
+  <div id="resultat" class="doljd">
+    <div class="stor" id="placering">🥇</div>
+    <div id="resultatText" style="font-size:24px;font-weight:800"></div>
+    <div style="opacity:.7">Vänta på nästa runda …</div>
+  </div>
+</div>
+
+<script src="lib/peerjs.min.js"></script>
+<script>
+// =====================================================================
+//  COIN BATTLE – handkontrollen i mobilen
+//  Skickar styrspakens riktning och snöbollar till den stora skärmen.
+// =====================================================================
+const $ = (id) => document.getElementById(id);
+const param = new URLSearchParams(location.search);
+$("kodInput").value = param.get("rum") || "";
+try { $("namnInput").value = localStorage.getItem("coinBattleNamn") || ""; } catch (e) {}
+if ($("kodInput").value) setTimeout(() => $("namnInput").focus(), 300);
+
+let peer = null, conn = null, ansluten = false;
+
+function peerInstallningar() {
+  const egen = param.get("peerserver");
+  if (!egen) return { debug: 1 };
+  const [host, port] = egen.split(":");
+  return { host, port: Number(port) || 9000, path: "/", secure: false, debug: 1 };
+}
+
+function meddelande(t) { $("meddelande").textContent = t; }
+
+$("gaMed").onclick = () => {
+  const kod = $("kodInput").value.trim(), namn = $("namnInput").value.trim();
+  if (!/^\d{4}$/.test(kod)) { meddelande("Rumskoden ska vara fyra siffror."); return; }
+  if (!namn) { meddelande("Skriv ditt namn först."); return; }
+  try { localStorage.setItem("coinBattleNamn", namn); } catch (e) {}
+  $("gaMed").disabled = true;
+  meddelande("Ansluter …");
+  if (peer) peer.destroy();
+  peer = new Peer(peerInstallningar());
+  const tidsgrans = setTimeout(() => { if (!ansluten) { meddelande("Det tar lång tid … Kolla rumskoden och att datorn har spelet öppet."); $("gaMed").disabled = false; } }, 12000);
+  peer.on("open", () => {
+    conn = peer.connect("coinbattle-" + kod, { reliable: true });
+    conn.on("open", () => conn.send({ t: "hej", namn }));
+    conn.on("data", (d) => { clearTimeout(tidsgrans); taEmot(d); });
+    conn.on("close", () => tappad());
+  });
+  peer.on("error", (e) => {
+    clearTimeout(tidsgrans);
+    $("gaMed").disabled = false;
+    if (e.type === "peer-unavailable") meddelande("Hittar inget rum med koden " + kod + ".");
+    else meddelande("Nätverksfel: " + e.type);
+  });
+};
+
+function tappad() {
+  ansluten = false;
+  $("kontroll").classList.add("doljd");
+  $("anslut").classList.remove("doljd");
+  $("gaMed").disabled = false;
+  meddelande("Tappade anslutningen. Tryck på Gå med! för att försöka igen.");
+}
+
+// ---------- MEDDELANDEN FRÅN DEN STORA SKÄRMEN ----------
+let lage = "lobby";
+function taEmot(d) {
+  if (d.t === "valkommen") {
+    ansluten = true;
+    $("anslut").classList.add("doljd");
+    $("kontroll").classList.remove("doljd");
+    $("figur").src = "grafik/hud_player_" + d.farg + ".png";
+    $("namn").textContent = d.namn;
+    $("namn").style.color = d.fargKod;
+    document.body.style.background = `linear-gradient(160deg, ${d.fargKod}55, #141a2a 60%)`;
+    try { navigator.wakeLock && navigator.wakeLock.request("screen"); } catch (e) {}
+  }
+  if (d.t === "fullt") { meddelande("Rummet är fullt (max 5 spelare)."); $("gaMed").disabled = false; }
+  if (d.t === "vanta") { meddelande("En runda pågår – försök igen när den är slut."); $("gaMed").disabled = false; }
+  if (d.t === "vibrera") { try { navigator.vibrate && navigator.vibrate(d.m); } catch (e) {} }
+  if (d.t === "status") {
+    lage = d.lage;
+    $("poang").textContent = d.poang;
+    $("frusen").classList.toggle("doljd", !d.frusen && !d.snurrig);
+    $("frusen").textContent = d.snurrig ? "💫 SNURRIG 💫" : "❄️ FRUSEN ❄️";
+    const andel = d.kastOm > 0 ? 1 - d.kastOm / d.kastPaus : 1;
+    $("kastKnapp").style.background = `conic-gradient(#9be7ff ${andel * 360}deg, #3a4a60 ${andel * 360}deg)`;
+    $("info").textContent =
+      d.lage === "lobby" ? "Du är med! Spring runt och testa medan ni väntar." :
+      d.lage === "nedrakning" ? "Gör dig redo …" :
+      d.lage === "spel" ? d.tidKvar + " s kvar" : "";
+    if (d.lage !== "resultat") $("resultat").classList.add("doljd");
+  }
+  if (d.t === "resultat") {
+    $("placering").textContent = ["🥇", "🥈", "🥉"][d.placering - 1] || d.placering + ":a";
+    $("resultatText").textContent = `Du kom ${d.placering}:a av ${d.antal} med ${d.poang} poäng!`;
+    $("resultat").classList.remove("doljd");
+  }
+}
+
+function skicka(m) { if (conn && conn.open) { try { conn.send(m); } catch (e) {} } }
+
+// ---------- STYRSPAKEN ----------
+const yta = $("styrYta"), bas = $("bas"), knopp = $("knopp");
+let spak = null, riktning = { x: 0, y: 0 }, senastSkickad = "";
+const RADIE = 60;
+yta.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  const r = yta.getBoundingClientRect();
+  spak = { id: e.pointerId, x: e.clientX - r.left, y: e.clientY - r.top };
+  for (const el of [bas, knopp]) { el.classList.remove("doljd"); el.style.left = spak.x + "px"; el.style.top = spak.y + "px"; }
+  $("styrTips").classList.add("doljd");
+  try { yta.setPointerCapture(e.pointerId); } catch (err) {}
+});
+yta.addEventListener("pointermove", (e) => {
+  if (!spak || e.pointerId !== spak.id) return;
+  const r = yta.getBoundingClientRect();
+  let dx = e.clientX - r.left - spak.x, dy = e.clientY - r.top - spak.y;
+  const l = Math.hypot(dx, dy);
+  if (l > RADIE) { dx *= RADIE / l; dy *= RADIE / l; }
+  knopp.style.left = spak.x + dx + "px";
+  knopp.style.top = spak.y + dy + "px";
+  riktning = { x: dx / RADIE, y: dy / RADIE };
+});
+const slappa = (e) => {
+  if (!spak || e.pointerId !== spak.id) return;
+  spak = null;
+  riktning = { x: 0, y: 0 };
+  bas.classList.add("doljd"); knopp.classList.add("doljd");
+  skicka({ t: "styr", x: 0, y: 0 });
+};
+yta.addEventListener("pointerup", slappa);
+yta.addEventListener("pointercancel", slappa);
+
+// skicka riktningen 20 gånger i sekunden
+setInterval(() => {
+  const m = { t: "styr", x: Math.round(riktning.x * 100) / 100, y: Math.round(riktning.y * 100) / 100 };
+  const s = m.x + "," + m.y;
+  if (s !== senastSkickad || s !== "0,0") { skicka(m); senastSkickad = s; }
+}, 50);
+
+// ---------- SNÖBOLLSKNAPPEN ----------
+const kastKnapp = $("kastKnapp");
+kastKnapp.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  kastKnapp.classList.add("tryckt");
+  skicka({ t: "kasta" });
+});
+for (const h of ["pointerup", "pointercancel", "pointerleave"]) kastKnapp.addEventListener(h, () => kastKnapp.classList.remove("tryckt"));
+
+// tangentbordet (för att testa på en dator)
+const tangenter = {};
+addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT") { if (e.key === "Enter") $("gaMed").onclick(); return; }
+  tangenter[e.key] = true;
+  if (e.key === " " && !e.repeat) skicka({ t: "kasta" });
+  tangentRiktning();
+});
+addEventListener("keyup", (e) => { tangenter[e.key] = false; tangentRiktning(); });
+function tangentRiktning() {
+  if (spak) return;
+  riktning = { x: (tangenter.ArrowRight ? 1 : 0) - (tangenter.ArrowLeft ? 1 : 0), y: (tangenter.ArrowDown ? 1 : 0) - (tangenter.ArrowUp ? 1 : 0) };
+}
+</script>
+</body>
+</html>

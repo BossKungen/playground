@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coin Battle</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #141a2a; }
+  body { color: #fff; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #spel {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: min(100vw, calc(100vh * 16 / 9)); height: auto;
+  }
+  .tillbaka {
+    position: fixed; top: 10px; left: 10px; z-index: 20;
+    color: #fff; text-decoration: none; font-size: 14px;
+    background: rgba(0, 0, 0, 0.45); padding: 7px 12px; border-radius: 20px;
+  }
+  .ruta {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 10;
+    width: min(94vw, 880px); max-height: 94vh; overflow: auto;
+    background: rgba(18, 24, 40, 0.93); border: 2px solid rgba(255, 255, 255, 0.12);
+    border-radius: 22px; padding: 24px 30px; text-align: center;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  }
+  .doljd { display: none !important; }
+  h1 {
+    margin: 0 0 4px; font-size: 48px; letter-spacing: 0.04em;
+    background: linear-gradient(90deg, #ffd54f, #ff9800, #ff5d8f);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  h2 { margin: 0 0 12px; font-size: 32px; }
+  .lobby { display: flex; gap: 28px; align-items: center; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
+  /* lobbyn ligger till höger så att man ser gubbarna springa runt medan man väntar */
+  #lobbyRuta { left: auto; right: 2vw; transform: translateY(-50%); width: min(46vw, 420px); padding: 18px 20px; }
+  #lobbyRuta h1 { font-size: 36px; }
+  #lobbyRuta .lobby { flex-direction: column; gap: 10px; }
+  #lobbyRuta .kod { font-size: 54px; }
+  #lobbyRuta #qr { width: 180px; height: 180px; }
+  #qr { background: #fff; border-radius: 12px; padding: 10px; }
+  .kod { font-size: 64px; font-weight: 900; letter-spacing: 0.15em; color: #ffd54f; line-height: 1; }
+  .liten { font-size: 15px; opacity: 0.75; word-break: break-all; }
+  .spelare { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin: 16px 0; min-height: 52px; }
+  .chip { display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,0.08); border-radius: 30px; padding: 6px 14px 6px 6px; font-weight: 700; font-size: 18px; }
+  .chip img { width: 40px; height: 40px; }
+  button {
+    font: 800 20px system-ui, sans-serif; cursor: pointer; border: none; border-radius: 14px;
+    padding: 14px 26px; margin: 6px; color: #141a2a; background: linear-gradient(90deg, #ffd54f, #ff9800);
+  }
+  button.gra { background: #e8edf3; font-size: 16px; padding: 10px 16px; }
+  button:disabled { opacity: 0.4; cursor: default; }
+  .topplista { list-style: none; padding: 0; margin: 10px auto 16px; max-width: 460px; text-align: left; }
+  .topplista li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 12px; font-size: 24px; font-weight: 800; }
+  .topplista li:first-child { background: rgba(255, 213, 79, 0.18); font-size: 30px; }
+  .topplista img { width: 46px; height: 46px; }
+  .topplista .poang { margin-left: auto; color: #ffd54f; }
+  #status { min-height: 22px; font-size: 15px; opacity: 0.85; }
+</style>
+</head>
+<body>
+
+<a class="tillbaka" href="../index.html">← Alla spel</a>
+<canvas id="spel" width="1280" height="720"></canvas>
+
+<!-- lobbyn -->
+<div class="ruta" id="lobbyRuta">
+  <h1>COIN BATTLE</h1>
+  <div class="lobby">
+    <canvas id="qr" width="220" height="220"></canvas>
+    <div>
+      <div>Skanna QR-koden med mobilen, eller gå till</div>
+      <div class="liten" id="adress">…</div>
+      <div style="margin-top:10px">och skriv in rumskoden:</div>
+      <div class="kod" id="kod">····</div>
+    </div>
+  </div>
+  <div class="spelare" id="spelarLista"></div>
+  <div id="status">Ansluter till nätverket …</div>
+  <div>
+    <button id="startaKnapp" disabled>Starta!</button>
+    <button id="tangentKnapp" class="gra">➕ Spela med tangentbordet</button>
+  </div>
+  <div class="liten">Max 5 spelare · 30 sekunder · Spring gärna runt och testa medan ni väntar!</div>
+</div>
+
+<!-- resultat -->
+<div class="ruta doljd" id="resultatRuta">
+  <h2 id="vinnare">🏆</h2>
+  <ol class="topplista" id="topplista"></ol>
+  <button id="igenKnapp">Spela igen</button>
+  <button id="lobbyKnapp" class="gra">Visa QR-koden (fler spelare)</button>
+</div>
+
+<script src="lib/peerjs.min.js"></script>
+<script src="lib/qrcode.js"></script>
+<script src="arena.js"></script>
+<script>
+// =====================================================================
+//  COIN BATTLE – den stora skärmen
+//  Mobilerna kopplar upp sig hit (spelare.html) med PeerJS (WebRTC).
+//  Den här datorn bestämmer allt: var alla är, poäng, mynt och bomber.
+//  Se SPEC.md för reglerna och arena.js för banan.
+// =====================================================================
+
+// ---------- INSTÄLLNINGAR – ändra och se vad som händer! ----------
+const INST = {
+  speltid: 30,          // sekunder per runda
+  antalMynt: 10,
+  diamantVarde: 5,      // en diamant är värd så många mynt
+  diamantTillbaka: 3,   // sekunder innan en ny diamant dyker upp
+  antalBomber: 3,
+  bombVarning: 1,       // sekunder en ny bomb blinkar innan den blir farlig
+  bombTid: 7,           // sekunder innan en bomb exploderar av sig själv
+  bombRadie: 95,        // hur långt explosionen når (pixlar)
+  bombMinus: 3,         // poäng man förlorar
+  snurrigTid: 1,        // sekunder man är snurrig efter en bomb
+  fart: 230,            // hur snabbt gubbarna springer (pixlar per sekund)
+  snobollFart: 560,
+  kastPaus: 3,          // sekunder mellan varje snöboll
+  frysSnoboll: 3,       // sekunder man fryser av en snöboll
+  frysKrock: 1,         // sekunder båda fryser när de krockar
+  skyddTid: 1,          // sekunder man är skyddad efter att ha tinat
+};
+
+const FARGER = [
+  { namn: "green",  farg: "#66bb6a" },
+  { namn: "beige",  farg: "#e0c09a" },
+  { namn: "pink",   farg: "#ff7aa8" },
+  { namn: "purple", farg: "#b388ff" },
+  { namn: "yellow", farg: "#ffd54f" },
+];
+
+const RUTA = 48;
+const KOLUMNER = ARENA[0].length, RADER = ARENA.length;
+const BREDD = 1280, HOJD = 720;
+const OX = (BREDD - KOLUMNER * RUTA) / 2, OY = HOJD - RADER * RUTA - 16;
+const HALV = 15;   // halva storleken på en gubbe (för krockar med väggar)
+
+const canvas = document.getElementById("spel");
+const ctx = canvas.getContext("2d");
+const $ = (id) => document.getElementById(id);
+
+// ---------- BILDER OCH LJUD ----------
+const BILD = {};
+function ladda(namn) { const b = new Image(); b.src = "grafik/" + namn + ".png"; BILD[namn] = b; }
+for (const f of FARGER) for (const t of ["idle", "walk_a", "walk_b", "hit", "frusen", "front"]) ladda(`character_${f.namn}_${t}`);
+for (const f of FARGER) ladda("hud_player_" + f.namn);
+for (const n of ["coin_gold", "gem_blue", "bomb", "bomb_active", "bricks_grey", "star"]) ladda(n);
+
+const LJUD = {};
+for (const [namn, fil] of Object.entries({ mynt: "coin", diamant: "gem", frys: "magic", bomb: "hurt", kasta: "throw", krock: "bump", start: "select" })) {
+  LJUD[namn] = new Audio("ljud/" + fil + ".mp3");
+}
+function spela(namn, volym = 0.5) {
+  try { const l = LJUD[namn].cloneNode(); l.volume = volym; l.play().catch(() => {}); } catch (e) {}
+}
+
+// ---------- ARENAN ----------
+function arVagg(k, r) {
+  if (r < 0 || r >= RADER || k < 0 || k >= KOLUMNER) return true;
+  return ARENA[r][k] === "#";
+}
+function krockarVagg(x, y, h) {
+  const k0 = Math.floor((x - h - OX) / RUTA), k1 = Math.floor((x + h - OX) / RUTA);
+  const r0 = Math.floor((y - h - OY) / RUTA), r1 = Math.floor((y + h - OY) / RUTA);
+  for (let r = r0; r <= r1; r++) for (let k = k0; k <= k1; k++) if (arVagg(k, r)) return true;
+  return false;
+}
+// flyttar en sak lite i taget och stannar mot väggar (glider längs dem)
+function flytta(o, dx, dy, h = HALV) {
+  const steg = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 4));
+  for (let i = 0; i < steg; i++) {
+    o.x += dx / steg; if (krockarVagg(o.x, o.y, h)) o.x -= dx / steg;
+    o.y += dy / steg; if (krockarVagg(o.x, o.y, h)) o.y -= dy / steg;
+  }
+}
+function startPlats(nr) {
+  for (let r = 0; r < RADER; r++) for (let k = 0; k < KOLUMNER; k++) {
+    if (ARENA[r][k] === String(nr + 1)) return { x: OX + k * RUTA + RUTA / 2, y: OY + r * RUTA + RUTA / 2 };
+  }
+  return slumpPlats(0);
+}
+// ett slumpat golvställe som inte är för nära spelarna eller andra saker
+function slumpPlats(avstandSpelare = 120) {
+  for (let forsok = 0; forsok < 300; forsok++) {
+    const k = Math.floor(Math.random() * KOLUMNER), r = Math.floor(Math.random() * RADER);
+    if (arVagg(k, r)) continue;
+    const x = OX + k * RUTA + RUTA / 2, y = OY + r * RUTA + RUTA / 2;
+    const forNara = (lista, d) => lista.some(o => Math.hypot(o.x - x, o.y - y) < d);
+    if (forsok < 250 && (forNara(spelare, avstandSpelare) || forNara(mynt, 40) || forNara(bomber, 60) || (diamant.aktiv && forNara([diamant], 60)))) continue;
+    return { x, y };
+  }
+  return { x: OX + RUTA * 1.5, y: OY + RUTA * 1.5 };
+}
+
+// ---------- SPELET ----------
+let lage = "lobby";        // "lobby", "nedrakning", "spel", "resultat"
+let spelare = [];
+let mynt = [], bomber = [], snobollar = [], partiklar = [], texter = [];
+const diamant = { x: 0, y: 0, aktiv: false, tillbaka: 0 };
+let tidKvar = 0, nedrakning = 0, tid = 0;
+
+function nyRunda() {
+  mynt = []; bomber = []; snobollar = [];
+  spelare.forEach((s, i) => {
+    Object.assign(s, startPlats(s.fargNr));
+    Object.assign(s, { poang: 0, frusen: 0, skydd: 0, snurrig: 0, kastKlar: 0, styr: { x: 0, y: 0 } });
+  });
+  for (let i = 0; i < INST.antalMynt; i++) mynt.push(slumpPlats());
+  Object.assign(diamant, slumpPlats(), { aktiv: true });
+  for (let i = 0; i < INST.antalBomber; i++) nyBomb(i * 1.5);
+  lage = "nedrakning";
+  nedrakning = 3;
+  tidKvar = INST.speltid;
+  visaRuta(null);
+  spela("start");
+}
+
+function nyBomb(extraTid = 0, gammal = null) {
+  const b = gammal || {};
+  Object.assign(b, slumpPlats(), { fas: "varning", tid: INST.bombVarning + extraTid });
+  if (!gammal) bomber.push(b);
+}
+
+function explodera(b) {
+  spela("bomb", 0.6);
+  for (let i = 0; i < 40; i++) {
+    const v = Math.random() * Math.PI * 2, f = 80 + Math.random() * 260;
+    partiklar.push({ x: b.x, y: b.y, vx: Math.cos(v) * f, vy: Math.sin(v) * f, tid: 0.6, farg: ["#ff9800", "#ffd54f", "#ff5252", "#fff"][i % 4], storlek: 7 });
+  }
+  partiklar.push({ x: b.x, y: b.y, ring: true, tid: 0.35, storlek: 0 });
+  for (const s of spelare) {
+    if (Math.hypot(s.x - b.x, s.y - b.y) < INST.bombRadie && s.skydd <= 0) {
+      const minus = Math.min(s.poang, INST.bombMinus);
+      s.poang -= minus;
+      s.snurrig = INST.snurrigTid;
+      texter.push({ text: "−" + INST.bombMinus, x: s.x, y: s.y - 50, tid: 1, farg: "#ff5252" });
+      skicka(s, { t: "vibrera", m: [200, 80, 200] });
+    }
+  }
+  nyBomb(0, b);
+}
+
+function frys(s, sek) {
+  if (s.frusen > 0 || s.skydd > 0) return false;
+  s.frusen = sek;
+  s.styr = { x: 0, y: 0 };
+  skicka(s, { t: "vibrera", m: [300] });
+  return true;
+}
+
+function kasta(s) {
+  if (lage === "nedrakning" || lage === "resultat") return;
+  if (tid < s.kastKlar || s.frusen > 0 || s.snurrig > 0) return;
+  s.kastKlar = tid + INST.kastPaus;
+  const r = s.riktning;
+  snobollar.push({ x: s.x + r.x * 20, y: s.y + r.y * 20, vx: r.x * INST.snobollFart, vy: r.y * INST.snobollFart, agare: s, tid: 1.6 });
+  spela("kasta", 0.4);
+}
+
+function uppdatera(dt) {
+  tid += dt;
+  if (lage === "nedrakning") {
+    nedrakning -= dt;
+    if (nedrakning <= 0) lage = "spel";
+  }
+  const spelar = lage === "spel";
+  if (spelar) {
+    tidKvar -= dt;
+    if (tidKvar <= 0) { visaResultat(); return; }
+  }
+
+  // gubbarna
+  for (const s of spelare) {
+    if (s.lokal) s.styr = tangentStyr();
+    const varFrusen = s.frusen > 0 || s.snurrig > 0;
+    if (s.frusen > 0) s.frusen -= dt;
+    if (s.snurrig > 0) s.snurrig -= dt;
+    if (varFrusen && s.frusen <= 0 && s.snurrig <= 0) s.skydd = INST.skyddTid;
+    else if (s.skydd > 0) s.skydd -= dt;
+    if (lage === "nedrakning" || s.frusen > 0 || s.snurrig > 0) { s.rorSig = false; continue; }
+    let { x, y } = s.styr;
+    const l = Math.hypot(x, y);
+    if (l > 1) { x /= l; y /= l; }
+    s.rorSig = l > 0.15;
+    if (s.rorSig) {
+      s.riktning = { x: x / Math.max(l, 0.001), y: y / Math.max(l, 0.001) };
+      if (Math.abs(x) > 0.1) s.vandHoger = x > 0;
+      s.gangTid += dt;
+    }
+    flytta(s, x * INST.fart * dt, y * INST.fart * dt);
+  }
+
+  // krockar mellan gubbar: de knuffas isär, och båda fryser en sekund
+  for (let i = 0; i < spelare.length; i++) for (let j = i + 1; j < spelare.length; j++) {
+    const a = spelare[i], b = spelare[j];
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01;
+    if (d < 36) {
+      const tryck = (36 - d) / 2, nx = dx / d, ny = dy / d;
+      flytta(a, -nx * tryck, -ny * tryck);
+      flytta(b, nx * tryck, ny * tryck);
+      const kanFrysas = (s) => s.frusen <= 0 && s.snurrig <= 0 && s.skydd <= 0;
+      if (lage !== "nedrakning" && kanFrysas(a) && kanFrysas(b) && (a.rorSig || b.rorSig)) {
+        frys(a, INST.frysKrock);
+        frys(b, INST.frysKrock);
+        spela("krock", 0.5);
+        texter.push({ text: "KROCK!", x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - 40, tid: 0.8, farg: "#9be7ff" });
+      }
+    }
+  }
+
+  // snöbollar
+  for (let i = snobollar.length - 1; i >= 0; i--) {
+    const b = snobollar[i];
+    b.x += b.vx * dt; b.y += b.vy * dt; b.tid -= dt;
+    let borta = b.tid <= 0 || krockarVagg(b.x, b.y, 4);
+    for (const s of spelare) {
+      if (borta || s === b.agare) continue;
+      if (Math.hypot(s.x - b.x, s.y - b.y) < 26) {
+        borta = true;
+        if (frys(s, INST.frysSnoboll)) {
+          spela("frys", 0.6);
+          texter.push({ text: "FRUSEN!", x: s.x, y: s.y - 50, tid: 1, farg: "#9be7ff" });
+        }
+      }
+    }
+    if (borta) {
+      for (let p = 0; p < 8; p++) partiklar.push({ x: b.x, y: b.y, vx: (Math.random() - 0.5) * 200, vy: (Math.random() - 0.5) * 200, tid: 0.3, farg: "#e8f7ff", storlek: 5 });
+      snobollar.splice(i, 1);
+    }
+  }
+
+  if (spelar) {
+    // mynt
+    for (const m of mynt) for (const s of spelare) {
+      if (Math.hypot(s.x - m.x, s.y - m.y) < 32) {
+        s.poang += 1;
+        spela("mynt", 0.3);
+        skicka(s, { t: "vibrera", m: [30] });
+        for (let p = 0; p < 6; p++) partiklar.push({ x: m.x, y: m.y, vx: (Math.random() - 0.5) * 200, vy: (Math.random() - 0.5) * 200, tid: 0.35, farg: "#ffd54f", storlek: 5 });
+        Object.assign(m, slumpPlats());
+        break;
+      }
+    }
+    // diamanten
+    if (diamant.aktiv) {
+      for (const s of spelare) {
+        if (Math.hypot(s.x - diamant.x, s.y - diamant.y) < 34) {
+          s.poang += INST.diamantVarde;
+          diamant.aktiv = false;
+          diamant.tillbaka = INST.diamantTillbaka;
+          spela("diamant", 0.6);
+          skicka(s, { t: "vibrera", m: [60, 40, 60] });
+          texter.push({ text: "+" + INST.diamantVarde + " 💎", x: diamant.x, y: diamant.y - 40, tid: 1.2, farg: "#4fc3f7" });
+          break;
+        }
+      }
+    } else {
+      diamant.tillbaka -= dt;
+      if (diamant.tillbaka <= 0) Object.assign(diamant, slumpPlats(), { aktiv: true });
+    }
+    // bomber
+    for (const b of bomber) {
+      b.tid -= dt;
+      if (b.fas === "varning" && b.tid <= 0) { b.fas = "aktiv"; b.tid = INST.bombTid; }
+      else if (b.fas === "aktiv") {
+        if (b.tid <= 0 || spelare.some(s => Math.hypot(s.x - b.x, s.y - b.y) < 30)) explodera(b);
+      }
+    }
+  }
+
+  for (let i = partiklar.length - 1; i >= 0; i--) {
+    const p = partiklar[i];
+    if (!p.ring) { p.x += p.vx * dt; p.y += p.vy * dt; }
+    p.tid -= dt;
+    if (p.tid <= 0) partiklar.splice(i, 1);
+  }
+  for (let i = texter.length - 1; i >= 0; i--) {
+    texter[i].tid -= dt; texter[i].y -= 40 * dt;
+    if (texter[i].tid <= 0) texter.splice(i, 1);
+  }
+}
+
+// ---------- RITA ----------
+function textMedKant(t, x, y, storlek, farg = "#fff", just = "center") {
+  ctx.font = `800 ${storlek}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+  ctx.textAlign = just;
+  ctx.lineJoin = "round";
+  ctx.lineWidth = Math.max(3, storlek / 6);
+  ctx.strokeStyle = "rgba(0,0,0,0.7)";
+  ctx.strokeText(t, x, y);
+  ctx.fillStyle = farg;
+  ctx.fillText(t, x, y);
+}
+
+function ritaArena() {
+  ctx.fillStyle = "#1b2238";
+  ctx.fillRect(0, 0, BREDD, HOJD);
+  for (let r = 0; r < RADER; r++) for (let k = 0; k < KOLUMNER; k++) {
+    const x = OX + k * RUTA, y = OY + r * RUTA;
+    if (ARENA[r][k] === "#") ctx.drawImage(BILD.bricks_grey, x, y, RUTA, RUTA);
+    else { ctx.fillStyle = (r + k) % 2 ? "#cfe8c4" : "#c3e0b6"; ctx.fillRect(x, y, RUTA, RUTA); }
+  }
+}
+
+function ritaSaker() {
+  for (const m of mynt) {
+    const bredd = Math.max(0.2, Math.abs(Math.cos(tid * 3 + m.x * 0.05)));
+    ctx.save(); ctx.translate(m.x, m.y); ctx.scale(bredd, 1);
+    ctx.drawImage(BILD.coin_gold, -22, -22, 44, 44);
+    ctx.restore();
+  }
+  if (diamant.aktiv) {
+    const y = diamant.y + Math.sin(tid * 4) * 4;
+    ctx.globalAlpha = 0.35 + Math.sin(tid * 6) * 0.15;
+    ctx.fillStyle = "#4fc3f7";
+    ctx.beginPath(); ctx.arc(diamant.x, y, 30, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.drawImage(BILD.gem_blue, diamant.x - 26, y - 26, 52, 52);
+  }
+  for (const b of bomber) {
+    if (b.fas === "varning") {
+      if (Math.floor(tid * 10) % 2) continue;          // blinkar som varning
+      ctx.globalAlpha = 0.5;
+      ctx.drawImage(BILD.bomb, b.x - 24, b.y - 24, 48, 48);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = "#ff5252"; ctx.lineWidth = 3; ctx.setLineDash([6, 6]);
+      ctx.beginPath(); ctx.arc(b.x, b.y, INST.bombRadie, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+    } else {
+      const snart = b.tid < 2;
+      const puls = snart ? 1 + Math.sin(tid * 20) * 0.08 : 1;
+      ctx.drawImage(snart && Math.floor(tid * 8) % 2 ? BILD.bomb_active : BILD.bomb, b.x - 24 * puls, b.y - 24 * puls, 48 * puls, 48 * puls);
+      textMedKant(String(Math.ceil(b.tid)), b.x, b.y - 26, 18, snart ? "#ff5252" : "#fff");
+    }
+  }
+  for (const b of snobollar) {
+    ctx.fillStyle = "rgba(0,0,0,0.2)";
+    ctx.beginPath(); ctx.ellipse(b.x, b.y + 12, 8, 4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.strokeStyle = "#9be7ff"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(b.x, b.y, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+}
+
+function ritaSpelare() {
+  for (const s of [...spelare].sort((a, b) => a.y - b.y)) {
+    const f = FARGER[s.fargNr].namn;
+    let bild;
+    if (s.frusen > 0) bild = BILD[`character_${f}_frusen`];
+    else if (s.snurrig > 0) bild = BILD[`character_${f}_hit`];
+    else if (s.rorSig) bild = BILD[`character_${f}_walk_${Math.floor(s.gangTid * 8) % 2 ? "a" : "b"}`];
+    else bild = BILD[`character_${f}_idle`];
+    ctx.fillStyle = "rgba(0,0,0,0.25)";
+    ctx.beginPath(); ctx.ellipse(s.x, s.y + 17, 16, 5, 0, 0, Math.PI * 2); ctx.fill();
+    if (!(s.skydd > 0 && Math.floor(tid * 12) % 2)) {
+      ctx.save();
+      ctx.translate(s.x, s.y + 18);
+      if (!s.vandHoger) ctx.scale(-1, 1);
+      ctx.drawImage(bild, -30, -60, 60, 60);
+      ctx.restore();
+    }
+    if (s.frusen > 0) {
+      ctx.strokeStyle = "rgba(180, 235, 255, 0.9)"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(s.x, s.y - 4, 27, 0, Math.PI * 2); ctx.stroke();
+    }
+    if (s.snurrig > 0) {
+      for (let i = 0; i < 3; i++) {
+        const v = tid * 6 + i * 2.1;
+        ctx.drawImage(BILD.star, s.x + Math.cos(v) * 20 - 8, s.y - 38 + Math.sin(v) * 5 - 8, 16, 16);
+      }
+    }
+    textMedKant(s.namn, s.x, s.y - 34, 15, FARGER[s.fargNr].farg);
+  }
+}
+
+function ritaEffekter() {
+  for (const p of partiklar) {
+    ctx.globalAlpha = Math.min(1, p.tid * 3);
+    if (p.ring) {
+      ctx.strokeStyle = "#ffb74d"; ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.arc(p.x, p.y, INST.bombRadie * (1 - p.tid / 0.35), 0, Math.PI * 2); ctx.stroke();
+    } else {
+      ctx.fillStyle = p.farg;
+      ctx.fillRect(p.x - p.storlek / 2, p.y - p.storlek / 2, p.storlek, p.storlek);
+    }
+  }
+  ctx.globalAlpha = 1;
+  for (const t of texter) {
+    ctx.globalAlpha = Math.min(1, t.tid * 2);
+    textMedKant(t.text, t.x, t.y, 26, t.farg);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function ritaHud() {
+  // poäng för alla
+  const lista = [...spelare].sort((a, b) => b.poang - a.poang);
+  let x = OX;
+  for (const s of lista) {
+    ctx.drawImage(BILD["hud_player_" + FARGER[s.fargNr].namn], x, 12, 40, 40);
+    textMedKant(s.namn + " " + s.poang, x + 46, 44, 24, FARGER[s.fargNr].farg, "left");
+    ctx.font = "800 24px system-ui, sans-serif";
+    x += 60 + ctx.measureText(s.namn + " " + s.poang).width;
+  }
+  if (lage === "spel" || lage === "nedrakning") {
+    textMedKant(Math.ceil(Math.max(0, tidKvar)) + " s", BREDD - OX, 46, 38, tidKvar < 6 ? "#ff5252" : "#fff", "right");
+  }
+  if (lage === "nedrakning") textMedKant(String(Math.ceil(nedrakning)), BREDD / 2, HOJD / 2 + 60, 180, "#fff");
+  if (lage === "lobby" && spelare.length === 0) { /* lobbyrutan syns */ }
+}
+
+function rita() {
+  ritaArena();
+  ritaSaker();
+  ritaSpelare();
+  ritaEffekter();
+  ritaHud();
+}
+
+// ---------- RESULTAT ----------
+function visaRuta(id) {
+  $("lobbyRuta").classList.toggle("doljd", id !== "lobby");
+  $("resultatRuta").classList.toggle("doljd", id !== "resultat");
+}
+
+function visaResultat() {
+  lage = "resultat";
+  bomber = []; snobollar = []; mynt = []; diamant.aktiv = false;
+  const lista = [...spelare].sort((a, b) => b.poang - a.poang);
+  $("vinnare").textContent = lista.length ? "🏆 " + lista[0].namn + " vann!" : "Slut!";
+  $("topplista").innerHTML = lista.map((s, i) =>
+    `<li><span>${["🥇", "🥈", "🥉"][i] || (i + 1) + "."}</span><img src="grafik/hud_player_${FARGER[s.fargNr].namn}.png">` +
+    `<span style="color:${FARGER[s.fargNr].farg}">${s.namn}</span><span class="poang">${s.poang}</span></li>`).join("");
+  lista.forEach((s, i) => skicka(s, { t: "resultat", placering: i + 1, antal: lista.length, poang: s.poang }));
+  visaRuta("resultat");
+  spela("diamant", 0.6);
+}
+
+$("startaKnapp").onclick = nyRunda;
+$("igenKnapp").onclick = nyRunda;
+$("lobbyKnapp").onclick = () => { lage = "lobby"; visaRuta("lobby"); uppdateraLobby(); };
+
+// ---------- SPELARE ----------
+function nySpelare(namn, conn, lokal = false) {
+  const upptagna = spelare.map(s => s.fargNr);
+  const fargNr = [0, 1, 2, 3, 4].find(n => !upptagna.includes(n));
+  if (fargNr === undefined) return null;
+  const s = {
+    namn: (namn || "Spelare").slice(0, 10), conn, lokal, fargNr,
+    ...startPlats(fargNr), styr: { x: 0, y: 0 }, riktning: { x: 1, y: 0 }, vandHoger: true,
+    poang: 0, frusen: 0, skydd: 0, snurrig: 0, kastKlar: 0, gangTid: 0, rorSig: false,
+  };
+  spelare.push(s);
+  uppdateraLobby();
+  return s;
+}
+
+function taBortSpelare(s) {
+  spelare = spelare.filter(x => x !== s);
+  uppdateraLobby();
+}
+
+function uppdateraLobby() {
+  $("spelarLista").innerHTML = spelare.length
+    ? spelare.map(s => `<div class="chip"><img src="grafik/hud_player_${FARGER[s.fargNr].namn}.png"><span style="color:${FARGER[s.fargNr].farg}">${s.namn}</span></div>`).join("")
+    : `<div class="liten">Inga spelare än …</div>`;
+  $("startaKnapp").disabled = spelare.length === 0;
+  $("tangentKnapp").disabled = spelare.some(s => s.lokal) || spelare.length >= 5;
+}
+
+// en spelare som styrs med tangentbordet (bra för att testa själv)
+const tangenter = {};
+addEventListener("keydown", (e) => {
+  tangenter[e.key.toLowerCase()] = true;
+  if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(e.key.toLowerCase())) e.preventDefault();
+  const lokal = spelare.find(s => s.lokal);
+  if (lokal && (e.key === " " || e.key.toLowerCase() === "enter") && !e.repeat) kasta(lokal);
+});
+addEventListener("keyup", (e) => { tangenter[e.key.toLowerCase()] = false; });
+function tangentStyr() {
+  const t = tangenter;
+  return { x: (t.arrowright || t.d ? 1 : 0) - (t.arrowleft || t.a ? 1 : 0), y: (t.arrowdown || t.s ? 1 : 0) - (t.arrowup || t.w ? 1 : 0) };
+}
+$("tangentKnapp").onclick = () => { nySpelare("Tangent", null, true); $("tangentKnapp").blur(); };
+
+// ---------- NÄTVERKET (PeerJS) ----------
+let peer = null, rumskod = "";
+
+function peerInstallningar() {
+  // ?peerserver=dator:9000 använder en egen PeerJS-server i stället för den gratis i molnet
+  const egen = new URLSearchParams(location.search).get("peerserver");
+  if (!egen) return { debug: 1 };
+  const [host, port] = egen.split(":");
+  return { host, port: Number(port) || 9000, path: "/", secure: false, debug: 1 };
+}
+
+function startaRum() {
+  rumskod = String(1000 + Math.floor(Math.random() * 9000));
+  $("status").textContent = "Ansluter till nätverket …";
+  peer = new Peer("coinbattle-" + rumskod, peerInstallningar());
+  peer.on("open", () => {
+    $("kod").textContent = rumskod;
+    const adress = new URL("spelare.html", location.href);
+    adress.searchParams.set("rum", rumskod);
+    const egen = new URLSearchParams(location.search).get("peerserver");
+    if (egen) adress.searchParams.set("peerserver", egen);
+    $("adress").textContent = adress.href.split("?")[0];
+    ritaQR(adress.href);
+    $("status").textContent = "Redo! Väntar på spelare …";
+  });
+  peer.on("connection", (conn) => {
+    conn.on("data", (data) => taEmot(conn, data));
+    conn.on("close", () => { const s = spelare.find(x => x.conn === conn); if (s) taBortSpelare(s); });
+  });
+  peer.on("error", (e) => {
+    if (e.type === "unavailable-id") { peer.destroy(); startaRum(); return; }
+    $("status").textContent = "Nätverksfel: " + e.type + " – laddar om sidan om en stund kan hjälpa.";
+  });
+  peer.on("disconnected", () => { try { peer.reconnect(); } catch (e) {} });
+}
+
+function taEmot(conn, d) {
+  if (!d || typeof d !== "object") return;
+  let s = spelare.find(x => x.conn === conn);
+  if (d.t === "hej" && !s) {
+    if (lage === "spel" || lage === "nedrakning") { conn.send({ t: "vanta" }); return; }
+    s = nySpelare(String(d.namn || ""), conn);
+    if (!s) { conn.send({ t: "fullt" }); return; }
+    conn.send({ t: "valkommen", farg: FARGER[s.fargNr].namn, fargKod: FARGER[s.fargNr].farg, namn: s.namn });
+    spela("start", 0.4);
+    return;
+  }
+  if (!s) return;
+  if (d.t === "styr") s.styr = { x: Math.max(-1, Math.min(1, +d.x || 0)), y: Math.max(-1, Math.min(1, +d.y || 0)) };
+  if (d.t === "kasta") kasta(s);
+}
+
+function skicka(s, meddelande) {
+  if (s.conn && s.conn.open) { try { s.conn.send(meddelande); } catch (e) {} }
+}
+
+// berätta för mobilerna hur det går, fem gånger i sekunden
+setInterval(() => {
+  for (const s of spelare) {
+    skicka(s, {
+      t: "status", lage, poang: s.poang, tidKvar: Math.ceil(Math.max(0, tidKvar)),
+      frusen: s.frusen > 0, snurrig: s.snurrig > 0,
+      kastOm: Math.max(0, s.kastKlar - tid), kastPaus: INST.kastPaus,
+    });
+  }
+}, 200);
+
+function ritaQR(text) {
+  const q = qrcode(0, "M");
+  q.addData(text);
+  q.make();
+  const n = q.getModuleCount(), c = $("qr"), qctx = c.getContext("2d");
+  const ruta = Math.floor(c.width / n);
+  const marg = Math.floor((c.width - ruta * n) / 2);
+  qctx.fillStyle = "#fff"; qctx.fillRect(0, 0, c.width, c.height);
+  qctx.fillStyle = "#000";
+  for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) qctx.fillRect(marg + k * ruta, marg + r * ruta, ruta, ruta);
+}
+
+// ---------- STARTA ----------
+uppdateraLobby();
+visaRuta("lobby");
+startaRum();
+let forraTid = performance.now();
+function loop(nu) {
+  const dt = Math.min(0.05, (nu - forraTid) / 1000);
+  forraTid = nu;
+  uppdatera(dt);
+  rita();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// för tester i webbläsarens konsol
+window.coin = { get spelare() { return spelare; }, get lage() { return lage; }, get bomber() { return bomber; },
+  get mynt() { return mynt; }, get diamant() { return diamant; }, INST, nySpelare, nyRunda, kasta, get rumskod() { return rumskod; } };
+</script>
+</body>
+</html>
