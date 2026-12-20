@@ -280,16 +280,28 @@ function uppdatera(dt) {
     if (varFrusen && s.frusen <= 0 && s.snurrig <= 0) s.skydd = INST.skyddTid;
     else if (s.skydd > 0) s.skydd -= dt;
     if (lage === "nedrakning" || s.frusen > 0 || s.snurrig > 0) { s.rorSig = false; continue; }
+    // bara fyra riktningar: upp, ner, vänster eller höger – den största riktningen vinner
     let { x, y } = s.styr;
-    const l = Math.hypot(x, y);
-    if (l > 1) { x /= l; y /= l; }
-    s.rorSig = l > 0.15;
+    if (Math.abs(x) > Math.abs(y)) y = 0;
+    else if (Math.abs(y) > Math.abs(x)) x = 0;
+    else if (s.riktning.x !== 0) y = 0; else x = 0;
+    s.rorSig = Math.abs(x) + Math.abs(y) > 0.15;
     if (s.rorSig) {
-      s.riktning = { x: x / Math.max(l, 0.001), y: y / Math.max(l, 0.001) };
-      if (Math.abs(x) > 0.1) s.vandHoger = x > 0;
+      x = Math.sign(x); y = Math.sign(y);
+      s.riktning = { x, y };                 // snöbollen kastas hitåt
+      if (x !== 0) s.vandHoger = x > 0;
       s.gangTid += dt;
+      flytta(s, x * INST.fart * dt, y * INST.fart * dt);
+      // hjälp att träffa gångarna: glid mot mitten av raden/kolumnen man springer längs
+      const hjalp = INST.fart * 0.6 * dt;
+      if (x !== 0) {
+        const mitt = OY + Math.floor((s.y - OY) / RUTA) * RUTA + RUTA / 2;
+        flytta(s, 0, Math.max(-hjalp, Math.min(hjalp, mitt - s.y)));
+      } else {
+        const mitt = OX + Math.floor((s.x - OX) / RUTA) * RUTA + RUTA / 2;
+        flytta(s, Math.max(-hjalp, Math.min(hjalp, mitt - s.x)), 0);
+      }
     }
-    flytta(s, x * INST.fart * dt, y * INST.fart * dt);
   }
 
   // krockar mellan gubbar: de knuffas isär, och båda fryser en sekund

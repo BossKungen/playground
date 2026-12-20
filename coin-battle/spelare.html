@@ -213,6 +213,8 @@ yta.addEventListener("pointermove", (e) => {
   if (!spak || e.pointerId !== spak.id) return;
   const r = yta.getBoundingClientRect();
   let dx = e.clientX - r.left - spak.x, dy = e.clientY - r.top - spak.y;
+  // bara fyra riktningar: spaken låser sig åt det håll man drar mest
+  if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0;
   const l = Math.hypot(dx, dy);
   if (l > RADIE) { dx *= RADIE / l; dy *= RADIE / l; }
   knopp.style.left = spak.x + dx + "px";

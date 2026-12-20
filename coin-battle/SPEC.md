@@ -22,6 +22,9 @@ Upp till fem spelare styr varsin gubbe på **samma skärm** med **mobilen som ha
 |---|---|
 | **Styrspak**: dra med tummen åt det håll du vill springa | **❄️-knapp**: kasta en snöboll |
 
+- Man springer bara i **fyra riktningar**: upp, ner, vänster och höger. Styrspaken låser sig åt det håll man drar mest.
+- Gubben glider lite mot mitten av gången man springer i, så att det är lätt att svänga in i sidogångar.
+
 - Mobilen visar ditt namn och din figur i rätt färg, och dina poäng.
 - En mätare på ❄️-knappen visar när du kan kasta igen.
 - Mobilen **vibrerar** när du tar ett mynt eller en diamant, blir frusen eller träffas av en bomb (om mobilen kan det).
@@ -39,7 +42,7 @@ Upp till fem spelare styr varsin gubbe på **samma skärm** med **mobilen som ha
 | Två gubbar **krockar** | **Båda** fryser i **1 sekund** |
 | Du **tinar** | Du är **skyddad i 1 sekund** (blinkar) och kan inte frysas igen direkt |
 
-- Snöbollen flyger åt det håll du springer (eller senast sprang).
+- Snöbollen flyger åt det håll du springer, eller åt det håll du senast sprang om du står still.
 - Man kan bara kasta **en snöboll var tredje sekund**.
 - Snöbollar **stannar mot väggar**.
 
