@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="../manifest.json">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Playground">
+<title>Platforms</title>
+<style>
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: #1b2a3a;
+    color: #fff;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  canvas {
+    width: min(96vw, calc(86vh * 16 / 9));
+    width: min(96vw, calc(86svh * 16 / 9));
+    border-radius: 10px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+  }
+  .hjalp { margin-top: 12px; font-size: 15px; opacity: 0.85; text-align: center; }
+  kbd {
+    background: #2b3648; border: 1px solid #44526a; border-bottom-width: 3px;
+    border-radius: 5px; padding: 1px 7px; font-family: inherit; font-size: 13px;
+  }
+  .tillbaka {
+    position: fixed; top: 14px; left: 16px;
+    color: #fff; text-decoration: none; font-size: 15px; opacity: 0.75; z-index: 5;
+  }
+  .tillbaka:hover { opacity: 1; }
+
+  /* ---------- mobil och surfplatta ---------- */
+  #pekKnappar, #vand, #namnRuta { display: none; }
+  body.pek { touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none;
+             height: 100%; min-height: 0; overflow: hidden; }
+  html:has(body.pek) { height: 100%; overflow: hidden; }
+  body.pek #pekKnappar { display: block; }
+  body.pek .hjalp { display: none; }
+  body.pek canvas { border-radius: 0; box-shadow: none; }
+  body.pek .tillbaka {
+    top: 8px; left: 8px; width: 38px; height: 38px; border-radius: 50%;
+    background: rgba(0, 0, 0, 0.45); font-size: 0; display: flex; align-items: center; justify-content: center;
+  }
+  body.pek .tillbaka::before { content: "←"; font-size: 20px; }
+  .grupp { position: fixed; bottom: 14px; display: flex; gap: 12px; align-items: flex-end; }
+  .grupp.vanster { left: 14px; }
+  .grupp.hoger { right: 14px; }
+  #pekKnappar button {
+    width: 72px; height: 72px; border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.6);
+    background: rgba(0, 0, 0, 0.3); color: #fff;
+    font: bold 16px system-ui, sans-serif;
+    touch-action: none; -webkit-user-select: none; user-select: none;
+  }
+  #pekKnappar button.stor { width: 92px; height: 92px; font-size: 18px; background: rgba(76, 175, 80, 0.5); }
+  #pekKnappar button.tryckt { background: rgba(255, 255, 255, 0.45); }
+  @media (orientation: portrait) {
+    body.pek #vand {
+      display: flex; position: fixed; inset: 0; z-index: 10;
+      flex-direction: column; align-items: center; justify-content: center;
+      background: #1b2a3a; font-size: 28px; text-align: center; gap: 10px;
+    }
+    body.pek #vand small { font-size: 16px; opacity: 0.7; }
+  }
+  #namnRuta {
+    position: fixed; left: 50%; top: 62%; transform: translateX(-50%); z-index: 6; gap: 8px;
+  }
+  #namnRuta input {
+    font: bold 28px system-ui, sans-serif; width: 4.5em; text-align: center; text-transform: uppercase;
+    border: 3px solid #4caf50; border-radius: 8px; padding: 6px;
+  }
+  #namnRuta button {
+    font: bold 20px system-ui, sans-serif; padding: 8px 16px; cursor: pointer;
+    background: #4caf50; color: #fff; border: none; border-radius: 8px;
+  }
+
+  /* ---------- fullskärm ---------- */
+  #helskarm {
+    position: fixed; top: 8px; right: 8px; z-index: 20;
+    width: 40px; height: 40px; border-radius: 50%; border: none; cursor: pointer;
+    background: rgba(0, 0, 0, 0.5); color: #fff; font-size: 20px; line-height: 40px; padding: 0;
+  }
+  #helskarmTips {
+    display: none; position: fixed; inset: 0; z-index: 30;
+    background: rgba(0, 0, 0, 0.88); color: #fff; font: 18px system-ui, sans-serif;
+    align-items: center; justify-content: center; text-align: center; padding: 30px; line-height: 1.6;
+  }
+  #helskarmTips b { color: #ffb627; }
+</style>
+</head>
+<body>
+
+<a class="tillbaka" href="../index.html">← Alla spel</a>
+<button id="helskarm" title="Fullskärm">⛶</button>
+<div id="helskarmTips">
+  <div>
+    På iPhone fungerar inte fullskärm direkt i Safari.<br><br>
+    Tryck på <b>Dela-knappen</b> (fyrkanten med pilen) och välj<br><b>Lägg till på hemskärmen</b>.<br><br>
+    Öppna sedan Playground från hemskärmen, så får du hela skärmen.<br><br>
+    <small>(tryck för att stänga)</small>
+  </div>
+</div>
+
+<canvas id="spel" width="1280" height="720"></canvas>
+
+<div class="hjalp">
+  <kbd>←</kbd> <kbd>→</kbd> spring &nbsp;·&nbsp;
+  <kbd>↑</kbd> / <kbd>Mellanslag</kbd> hoppa &nbsp;·&nbsp;
+  hoppa igen i luften = <b>dubbelhopp</b>
+</div>
+
+<div id="pekKnappar">
+  <div class="grupp vanster">
+    <button data-hall="ArrowLeft">◀</button>
+    <button data-hall="ArrowRight">▶</button>
+  </div>
+  <div class="grupp hoger">
+    <button id="kHoppa" class="stor">HOPPA</button>
+  </div>
+</div>
+<div id="vand">Vänd mobilen 🔄<small>Platforms spelas liggande</small></div>
+<div id="namnRuta">
+  <input id="namnInput" maxlength="3" autocomplete="off" autocorrect="off" autocapitalize="characters" placeholder="ABC">
+  <button id="namnSpara">Spara</button>
+</div>
+
+<!-- banorna ligger i en egen fil så att de är lätta att ändra -->
+<script src="banor.js"></script>
+
+<script>
+// =====================================================================
+//  PLATFORMS
+//  Grafik och ljud: Kenney "New Platformer Pack" (www.kenney.nl, CC0)
+//  Se SPEC.md för hur spelet ska fungera och banor.js för banorna.
+// =====================================================================
+
+// ---------- INSTÄLLNINGAR – ändra och se vad som händer! ----------
+const INST = {
+  gravitation: 2200,      // hur hårt man dras nedåt
+  springFart: 340,        // hur snabbt man springer
+  hoppKraft: 950,         // hur högt ett vanligt hopp är
+  dubbelHoppKraft: 820,   // hur högt dubbelhoppet är
+  maxFallFart: 1100,
+  fiendeFart: 70,         // den farliga fiendens fart
+  frysFiendeFart: 45,     // frysfiendens fart
+  frysTid: 2,             // sekunder man fryser
+  osarbarTid: 1.5,        // sekunder man inte kan skadas efter frysning eller ny chans
+  liv: 3,
+  myntForLiv: 100,        // så många mynt ger ett extra liv
+  poangMynt: 10,
+  poangFiende: 100,
+  tidsGrans: 120,         // sekunder – snabbare än så ger tidsbonus
+};
+
+const RUTA = 64;
+const BREDD = 1280, HOJD = 720;
+const canvas = document.getElementById("spel");
+const ctx = canvas.getContext("2d");
+
+const PEKSKARM = matchMedia("(pointer: coarse)").matches;
+if (PEKSKARM) document.body.classList.add("pek");
+
+// ---------- BILDER ----------
+const BILD_NAMN = [
+  "character_green_idle", "character_green_walk_a", "character_green_walk_b", "character_green_jump",
+  "character_green_hit", "character_green_front", "character_green_frusen",
+  "slime_normal_walk_a", "slime_normal_walk_b", "slime_normal_flat", "frys_walk_a", "frys_walk_b",
+  "coin_gold", "flag_green_a", "flag_green_b", "flag_off", "flag_yellow_a", "flag_yellow_b",
+  "bush", "grass", "mushroom_red", "hud_coin", "hud_player_green", "sign_exit",
+  "terrain_grass_block", "terrain_grass_block_top", "terrain_grass_block_top_left", "terrain_grass_block_top_right",
+  "terrain_grass_block_center", "terrain_grass_block_left", "terrain_grass_block_right",
+  "terrain_grass_block_bottom", "terrain_grass_block_bottom_left", "terrain_grass_block_bottom_right",
+  "terrain_grass_horizontal_left", "terrain_grass_horizontal_middle", "terrain_grass_horizontal_right",
+  "terrain_grass_vertical_top", "terrain_grass_vertical_middle", "terrain_grass_vertical_bottom",
+  "background_color_hills", "background_clouds",
+];
+const BILD = {};
+let bilderKvar = BILD_NAMN.length;
+for (const namn of BILD_NAMN) {
+  const bild = new Image();
+  bild.onload = bild.onerror = () => { bilderKvar--; };
+  bild.src = "grafik/" + namn + ".png";
+  BILD[namn] = bild;
+}
+
+// ---------- LJUD ----------
+const LJUD_FILER = {
+  hopp: "jump", dubbelhopp: "jump-high", mynt: "coin", stampa: "bump", frys: "magic",
+  aj: "hurt", kontroll: "select", klar: "gem", tappa: "throw", dog: "disappear",
+};
+const LJUD = {};
+for (const [namn, fil] of Object.entries(LJUD_FILER)) {
+  LJUD[namn] = new Audio("ljud/" + fil + ".mp3");
+  LJUD[namn].preload = "auto";
+}
+function spela(namn, volym = 0.5) {
+  try {
+    const ljud = LJUD[namn].cloneNode();
+    ljud.volume = volym;
+    ljud.play().catch(() => {});
+  } catch (e) {}
+}
+
+// ---------- BANAN ----------
+let bana = null;   // { karta, kolumner, rader, ytaY, mynt, fiender, kontroller, mal, dekor, start }
+
+function laddaBana(nr) {
+  const rader = BANOR[nr].karta;
+  const kolumner = Math.max(...rader.map(r => r.length)) + 1;
+  const karta = rader.map(r => r.padEnd(kolumner, " "));
+  const b = {
+    nr, namn: BANOR[nr].namn, karta, kolumner, rader: karta.length,
+    ytaY: HOJD - karta.length * RUTA,  // där banans översta rad börjar på skärmen
+    mynt: [], fiender: [], kontroller: [], dekor: [], mal: null, start: { x: 2 * RUTA, y: 0 },
+  };
+  for (let r = 0; r < b.rader; r++) {
+    for (let k = 0; k < kolumner; k++) {
+      const t = karta[r][k];
+      const mittX = k * RUTA + RUTA / 2, mittY = b.ytaY + r * RUTA + RUTA / 2, botten = b.ytaY + (r + 1) * RUTA;
+      if (t === "o") b.mynt.push({ x: mittX, y: mittY, tagen: false });
+      if (t === "E" || t === "F") {
+        const frys = t === "F";
+        b.fiender.push({ typ: t, x: mittX, y: botten, vx: -(frys ? INST.frysFiendeFart : INST.fiendeFart), vy: 0,
+                         halvBredd: frys ? 26 : 25, hojd: frys ? 50 : 36, levande: true, plattTid: 0 });
+      }
+      if (t === "K") b.kontroller.push({ x: mittX, y: botten, aktiv: false });
+      if (t === "|") b.mal = { x: mittX, y: botten };
+      if (t === "@") b.start = { x: mittX, y: botten };
+      if (t === "b") b.dekor.push({ bild: "bush", x: k * RUTA, y: botten - RUTA });
+      if (t === "g") b.dekor.push({ bild: "grass", x: k * RUTA, y: botten - RUTA });
+      if (t === "m") b.dekor.push({ bild: "mushroom_red", x: k * RUTA, y: botten - RUTA });
+    }
+  }
+  bana = b;
+}
+
+function arMark(k, r) {
+  if (k < 0 || k >= bana.kolumner) return true;   // osynliga väggar i banans kanter
+  if (r < 0 || r >= bana.rader) return false;      // under banan = hål
+  return bana.karta[r][k] === "=";
+}
+
+// Väljer rätt markbild beroende på vilka grannar rutan har
+function markBild(k, r) {
+  const upp = r > 0 && bana.karta[r - 1][k] === "=";
+  const ner = r >= bana.rader - 1 || bana.karta[r + 1][k] === "=";
+  const v = arMark(k - 1, r), h = arMark(k + 1, r);
+  if (!upp && !ner) {
+    if (!v && !h) return "terrain_grass_block";
+    return !v ? "terrain_grass_horizontal_left" : !h ? "terrain_grass_horizontal_right" : "terrain_grass_horizontal_middle";
+  }
+  if (!upp) {
+    if (!v && !h) return "terrain_grass_vertical_top";
+    return !v ? "terrain_grass_block_top_left" : !h ? "terrain_grass_block_top_right" : "terrain_grass_block_top";
+  }
+  if (!v && !h) return "terrain_grass_vertical_middle";
+  return !v ? "terrain_grass_block_left" : !h ? "terrain_grass_block_right" : "terrain_grass_block_center";
+}
+
+// ---------- KROCKAR MED MARKEN ----------
+// Flyttar en figur (x = mitten, y = fötterna) och stoppar den mot marken
+function flytta(o, dx, dy) {
+  const steg = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 16));
+  o.paMarken = false;
+  for (let i = 0; i < steg; i++) {
+    // i sidled
+    o.x += dx / steg;
+    let topRad = Math.floor((o.y - o.hojd - bana.ytaY) / RUTA);
+    let bottenRad = Math.floor((o.y - 1 - bana.ytaY) / RUTA);
+    if (dx > 0) {
+      const k = Math.floor((o.x + o.halvBredd - 0.01) / RUTA);
+      for (let r = topRad; r <= bottenRad; r++) if (arMark(k, r)) { o.x = k * RUTA - o.halvBredd; o.vx = 0; o.vaggTraff = true; break; }
+    } else if (dx < 0) {
+      const k = Math.floor((o.x - o.halvBredd) / RUTA);
+      for (let r = topRad; r <= bottenRad; r++) if (arMark(k, r)) { o.x = (k + 1) * RUTA + o.halvBredd; o.vx = 0; o.vaggTraff = true; break; }
+    }
+    // i höjdled
+    o.y += dy / steg;
+    const vK = Math.floor((o.x - o.halvBredd + 1) / RUTA), hK = Math.floor((o.x + o.halvBredd - 1) / RUTA);
+    if (dy > 0) {
+      const r = Math.floor((o.y - 0.01 - bana.ytaY) / RUTA);
+      for (let k = vK; k <= hK; k++) if (arMark(k, r) && r >= 0) { o.y = bana.ytaY + r * RUTA; o.vy = 0; o.paMarken = true; break; }
+    } else if (dy < 0) {
+      const r = Math.floor((o.y - o.hojd - bana.ytaY) / RUTA);
+      for (let k = vK; k <= hK; k++) if (arMark(k, r) && r >= 0) { o.y = bana.ytaY + (r + 1) * RUTA + o.hojd; o.vy = 0; break; }
+    }
+  }
+}
+
+function overlappar(a, b) {
+  return Math.abs(a.x - b.x) < a.halvBredd + b.halvBredd &&
+         a.y - a.hojd < b.y && b.y - b.hojd < a.y;
+}
+
+// ---------- SPELAREN ----------
+const spelare = {
+  x: 0, y: 0, vx: 0, vy: 0, halvBredd: 22, hojd: 72,
+  paMarken: false, hoppKvar: 0, luftTid: 0, riktning: 1,
+  frusen: 0, osarbar: 0, gangTid: 0,
+};
+
+// ---------- SPELETS LÄGE ----------
+let lage = "laddar";   // "laddar", "start", "spel", "dor", "klar", "byggsAvDig", "gameover", "namn"
+let banaNr = 0, liv = INST.liv, mynt = 0, poang = 0, banaTid = 0;
+let atersta = null;    // var man börjar om efter att ha dött
+let kameraX = 0;
+let tidKvar = 0, tid = 0;
+let bonus = 0;
+let tappadeMynt = [];
+let partiklar = [];
+let flytText = [];
+let namn = "";
+
+function nyttSpel() {
+  liv = INST.liv; mynt = 0; poang = 0;
+  startaBana(0);
+}
+
+function startaBana(nr) {
+  banaNr = nr;
+  laddaBana(nr);
+  atersta = { ...bana.start };
+  banaTid = 0;
+  tappadeMynt = [];
+  placeraSpelare();
+  kameraX = Math.max(0, spelare.x - BREDD * 0.4);
+  lage = "spel";
+}
+
+function placeraSpelare() {
+  Object.assign(spelare, { x: atersta.x, y: atersta.y, vx: 0, vy: 0, frusen: 0, osarbar: 1, hoppKvar: 1, luftTid: 0, riktning: 1 });
+}
+
+function hoppa() {
+  if (lage !== "spel" || spelare.frusen > 0) return;
+  if (spelare.paMarken || spelare.luftTid < 0.1) {          // lite marginal precis efter en kant
+    spelare.vy = -INST.hoppKraft;
+    spelare.hoppKvar = 1;
+    spelare.luftTid = 1;
+    spela("hopp", 0.35);
+  } else if (spelare.hoppKvar > 0) {
+    spelare.vy = -INST.dubbelHoppKraft;
+    spelare.hoppKvar = 0;
+    spela("dubbelhopp", 0.35);
+    for (let i = 0; i < 10; i++) {
+      partiklar.push({ x: spelare.x, y: spelare.y, vx: (Math.random() - 0.5) * 200, vy: Math.random() * 120,
+                       tid: 0.4, farg: "rgba(255,255,255,0.9)", storlek: 6 });
+    }
+  }
+}
+
+function dö() {
+  if (lage !== "spel") return;
+  lage = "dor";
+  tidKvar = 1.6;
+  spelare.vy = -750;
+  spelare.vx = 0;
+  spela("aj", 0.6);
+}
+
+function frys() {
+  spelare.frusen = INST.frysTid;
+  spelare.vx = 0;
+  spela("frys", 0.6);
+  const tappa = Math.floor(mynt / 2);
+  if (tappa > 0) {
+    mynt -= tappa;
+    spela("tappa", 0.5);
+    for (let i = 0; i < Math.min(tappa, 30); i++) {
+      const v = -Math.PI / 2 + (Math.random() - 0.5) * 2.2;
+      const f = 350 + Math.random() * 350;
+      tappadeMynt.push({ x: spelare.x, y: spelare.y - 40, vx: Math.cos(v) * f, vy: Math.sin(v) * f,
+                         halvBredd: 14, hojd: 28, tid: 5, vanta: 0.6, varde: tappa > 30 ? Math.round(tappa / 30) : 1 });
+    }
+  }
+  flytText.push({ text: "FRUSEN! −" + tappa + " mynt", x: spelare.x, y: spelare.y - 100, tid: 1.4, farg: "#9be7ff" });
+}
+
+function fickMynt(antal) {
+  mynt += antal;
+  poang += INST.poangMynt * antal;
+  if (mynt >= INST.myntForLiv) {
+    mynt -= INST.myntForLiv;
+    liv++;
+    flytText.push({ text: "+1 LIV!", x: spelare.x, y: spelare.y - 110, tid: 1.5, farg: "#ff7aa8" });
+    spela("klar", 0.6);
+  }
+}
+
+// ---------- UPPDATERA ----------
+function uppdateraSpelare(dt) {
+  const s = spelare;
+  if (s.osarbar > 0) s.osarbar -= dt;
+
+  if (s.frusen > 0) {
+    s.frusen -= dt;
+    s.vx = 0;
+    if (s.frusen <= 0) s.osarbar = INST.osarbarTid;
+  } else {
+    let r = 0;
+    if (tangenter["ArrowLeft"]) r -= 1;
+    if (tangenter["ArrowRight"]) r += 1;
+    s.vx = r * INST.springFart;
+    if (r !== 0) s.riktning = r;
+  }
+
+  s.vy = Math.min(INST.maxFallFart, s.vy + INST.gravitation * dt);
+  flytta(s, s.vx * dt, s.vy * dt);
+  if (s.paMarken) { s.luftTid = 0; s.hoppKvar = 1; } else s.luftTid += dt;
+  if (s.vx !== 0 && s.paMarken) s.gangTid += dt;
+
+  if (s.y - s.hojd > HOJD) dö();  // ramlade ner i ett hål
+}
+
+function uppdateraFiender(dt) {
+  for (const f of bana.fiender) {
+    if (!f.levande) { f.plattTid -= dt; continue; }
+    if (Math.abs(f.x - spelare.x) > BREDD * 1.5) continue;  // långt borta – vänta
+    // vänd vid kanter och väggar
+    const fram = Math.sign(f.vx);
+    const framK = Math.floor((f.x + fram * (f.halvBredd + 2)) / RUTA);
+    const golvRad = Math.floor((f.y + 2 - bana.ytaY) / RUTA);
+    if (f.paMarken && (!arMark(framK, golvRad) || arMark(framK, golvRad - 1))) f.vx = -f.vx;
+    f.vy = Math.min(INST.maxFallFart, f.vy + INST.gravitation * dt);
+    f.vaggTraff = false;
+    flytta(f, f.vx * dt, f.vy * dt);
+    if (f.vaggTraff) f.vx = -f.vx;
+    if (f.y - f.hojd > HOJD) f.levande = false;
+
+    // träffar spelaren?
+    if (lage === "spel" && overlappar(spelare, f)) {
+      const ovanifran = spelare.vy > 0 && spelare.y - spelare.vy * dt <= f.y - f.hojd + 14;
+      if (f.typ === "E" && ovanifran) {
+        f.levande = false;
+        f.plattTid = 0.6;
+        spelare.vy = -650;
+        spelare.hoppKvar = 1;
+        poang += INST.poangFiende;
+        flytText.push({ text: "+" + INST.poangFiende, x: f.x, y: f.y - 60, tid: 0.9, farg: "#fff" });
+        spela("stampa", 0.6);
+      } else if (spelare.osarbar <= 0 && spelare.frusen <= 0) {
+        if (f.typ === "E") dö();
+        else frys();
+      }
+    }
+  }
+}
+
+function uppdateraMynt(dt) {
+  for (const m of bana.mynt) {
+    if (!m.tagen && Math.abs(m.x - spelare.x) < 40 && m.y > spelare.y - spelare.hojd - 20 && m.y < spelare.y + 10) {
+      m.tagen = true;
+      fickMynt(1);
+      spela("mynt", 0.35);
+      for (let i = 0; i < 6; i++) {
+        partiklar.push({ x: m.x, y: m.y, vx: (Math.random() - 0.5) * 220, vy: (Math.random() - 0.5) * 220,
+                         tid: 0.35, farg: "#ffd54f", storlek: 5 });
+      }
+    }
+  }
+  for (let i = tappadeMynt.length - 1; i >= 0; i--) {
+    const m = tappadeMynt[i];
+    m.tid -= dt;
+    m.vanta -= dt;
+    m.vy = Math.min(INST.maxFallFart, m.vy + INST.gravitation * dt);
+    const fore = m.vy;
+    flytta(m, m.vx * dt, m.vy * dt);
+    if (m.paMarken) { m.vy = -fore * 0.35; m.vx *= 0.8; if (Math.abs(m.vy) < 60) m.vy = 0; }
+    if (m.tid <= 0 || m.y - m.hojd > HOJD) { tappadeMynt.splice(i, 1); continue; }
+    if (m.vanta <= 0 && spelare.frusen <= 0 && overlappar(spelare, m)) {
+      tappadeMynt.splice(i, 1);
+      fickMynt(m.varde);
+      spela("mynt", 0.35);
+    }
+  }
+}
+
+function uppdateraFlaggor() {
+  for (const k of bana.kontroller) {
+    if (!k.aktiv && spelare.x > k.x - 10) {
+      k.aktiv = true;
+      atersta = { x: k.x, y: k.y };
+      spela("kontroll", 0.6);
+      flytText.push({ text: "KONTROLLPUNKT!", x: k.x, y: k.y - 120, tid: 1.4, farg: "#ffe14d" });
+    }
+  }
+  if (bana.mal && Math.abs(spelare.x - bana.mal.x) < 30 && spelare.y > bana.mal.y - RUTA * 2) {
+    lage = "klar";
+    tidKvar = 3;
+    bonus = Math.max(0, Math.round((INST.tidsGrans - banaTid) * 10));
+    poang += bonus;
+    spela("klar", 0.7);
+    for (let i = 0; i < 60; i++) {
+      partiklar.push({ x: bana.mal.x, y: bana.mal.y - 90, vx: (Math.random() - 0.5) * 600, vy: -Math.random() * 600,
+                       tid: 1.4, farg: ["#ff5d8f", "#ffd54f", "#4fc3f7", "#66bb6a"][i % 4], storlek: 8, tyngd: true });
+    }
+  }
+}
+
+function uppdatera(dt) {
+  tid += dt;
+
+  if (lage === "spel") {
+    banaTid += dt;
+    uppdateraSpelare(dt);
+    if (lage === "spel") uppdateraFiender(dt);
+    if (lage === "spel") uppdateraMynt(dt);
+    if (lage === "spel") uppdateraFlaggor();
+  } else if (lage === "dor") {
+    spelare.vy += INST.gravitation * dt;
+    spelare.y += spelare.vy * dt;
+    tidKvar -= dt;
+    if (tidKvar <= 0) {
+      liv--;
+      if (liv <= 0) { lage = "gameover"; tidKvar = 2.5; spela("dog", 0.6); }
+      else { placeraSpelare(); lage = "spel"; }
+    }
+  } else if (lage === "klar") {
+    tidKvar -= dt;
+    if (tidKvar <= 0) {
+      if (banaNr + 1 < BANOR.length) startaBana(banaNr + 1);
+      else { lage = "byggsAvDig"; tidKvar = 4; }
+    }
+  } else if (lage === "byggsAvDig") {
+    tidKvar -= dt;
+    if (tidKvar <= 0) slutPaSpelet();
+  } else if (lage === "gameover") {
+    tidKvar -= dt;
+    if (tidKvar <= 0) slutPaSpelet();
+  }
+
+  // kameran följer spelaren mjukt
+  if (bana) {
+    const mal = Math.max(0, Math.min(bana.kolumner * RUTA - BREDD, spelare.x - BREDD * 0.4));
+    kameraX += (mal - kameraX) * Math.min(1, dt * 8);
+  }
+
+  for (let i = partiklar.length - 1; i >= 0; i--) {
+    const p = partiklar[i];
+    if (p.tyngd) p.vy += 900 * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt; p.tid -= dt;
+    if (p.tid <= 0) partiklar.splice(i, 1);
+  }
+  for (let i = flytText.length - 1; i >= 0; i--) {
+    flytText[i].tid -= dt;
+    flytText[i].y -= 50 * dt;
+    if (flytText[i].tid <= 0) flytText.splice(i, 1);
+  }
+}
+
+function slutPaSpelet() {
+  if (platsPaListan()) { lage = "namn"; namn = ""; }
+  else visaStart();
+}
+
+function visaStart() {
+  lage = "start";
+  laddaBana(0);
+  spelare.x = bana.start.x; spelare.y = bana.start.y; spelare.vx = 0; spelare.riktning = 1;
+  kameraX = 0;
+}
+
+// ---------- HIGHSCORE ----------
+function hamtaTopp() {
+  try { return JSON.parse(localStorage.getItem("platformsTopp")) || []; } catch (e) { return []; }
+}
+function sparaTopp(lista) {
+  try { localStorage.setItem("platformsTopp", JSON.stringify(lista)); } catch (e) {}
+}
+function platsPaListan() {
+  const topp = hamtaTopp();
+  return poang > 0 && (topp.length < 5 || poang > topp[topp.length - 1].poang);
+}
+function sparaNamnet() {
+  if (lage !== "namn" || namn.length === 0) return;
+  const topp = hamtaTopp();
+  topp.push({ namn, poang });
+  topp.sort((a, b) => b.poang - a.poang);
+  sparaTopp(topp.slice(0, 5));
+  spela("klar", 0.5);
+  document.getElementById("namnInput").blur();
+  visaStart();
+}
+
+// ---------- RITA ----------
+function textMedKant(text, x, y, storlek, farg = "#fff", justering = "center") {
+  ctx.font = `800 ${storlek}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+  ctx.textAlign = justering;
+  ctx.lineJoin = "round";
+  ctx.lineWidth = Math.max(4, storlek / 6);
+  ctx.strokeStyle = "rgba(30, 40, 60, 0.9)";
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = farg;
+  ctx.fillText(text, x, y);
+}
+
+function ritaBakgrund() {
+  const kulle = BILD.background_color_hills, moln = BILD.background_clouds;
+  const skala = HOJD / 256, b = 256 * skala;
+  let start = -((kameraX * 0.25) % b);
+  for (let x = start; x < BREDD; x += b) ctx.drawImage(kulle, x, 0, b + 1, HOJD);
+  start = -((kameraX * 0.1 + tid * 8) % b);
+  for (let x = start; x < BREDD; x += b) ctx.drawImage(moln, x, 0, b + 1, HOJD);
+}
+
+function ritaBana() {
+  const forstaK = Math.max(0, Math.floor(kameraX / RUTA) - 1);
+  const sistaK = Math.min(bana.kolumner - 1, Math.ceil((kameraX + BREDD) / RUTA) + 1);
+  for (const d of bana.dekor) {
+    if (d.x > kameraX - RUTA && d.x < kameraX + BREDD) ctx.drawImage(BILD[d.bild], Math.round(d.x - kameraX), d.y);
+  }
+  for (let r = 0; r < bana.rader; r++) {
+    for (let k = forstaK; k <= sistaK; k++) {
+      if (bana.karta[r][k] === "=") {
+        ctx.drawImage(BILD[markBild(k, r)], Math.round(k * RUTA - kameraX), bana.ytaY + r * RUTA, RUTA + 0.5, RUTA + 0.5);
+      }
+    }
+  }
+}
+
+function ritaFlaggor() {
+  const fladder = Math.floor(tid * 4) % 2 ? "b" : "a";
+  for (const k of bana.kontroller) {
+    const bild = k.aktiv ? BILD["flag_yellow_" + fladder] : BILD.flag_off;
+    ctx.drawImage(bild, Math.round(k.x - RUTA / 2 - kameraX), k.y - RUTA);
+  }
+  if (bana.mal) {
+    const x = Math.round(bana.mal.x - RUTA / 2 - kameraX);
+    ctx.drawImage(BILD["flag_green_" + fladder], x, bana.mal.y - RUTA);
+    ctx.drawImage(BILD.flag_off, x, bana.mal.y - RUTA * 2);
+    ctx.drawImage(BILD.sign_exit, x + RUTA, bana.mal.y - RUTA);
+  }
+}
+
+function ritaMynt() {
+  for (const m of bana.mynt) {
+    if (m.tagen || m.x < kameraX - RUTA || m.x > kameraX + BREDD + RUTA) continue;
+    const bredd = Math.max(0.15, Math.abs(Math.cos(tid * 3 + m.x * 0.01)));
+    const y = m.y + Math.sin(tid * 3 + m.x) * 3;
+    ctx.save();
+    ctx.translate(Math.round(m.x - kameraX), y);
+    ctx.scale(bredd, 1);
+    ctx.drawImage(BILD.coin_gold, -32, -32);
+    ctx.restore();
+  }
+  for (const m of tappadeMynt) {
+    if (m.tid < 1.5 && Math.floor(m.tid * 10) % 2) continue;  // blinkar innan de försvinner
+    ctx.drawImage(BILD.coin_gold, Math.round(m.x - 24 - kameraX), m.y - 40, 48, 48);
+  }
+}
+
+function ritaFiender() {
+  const steg = Math.floor(tid * 5) % 2 ? "b" : "a";
+  for (const f of bana.fiender) {
+    if (!f.levande && f.plattTid <= 0) continue;
+    if (f.x < kameraX - RUTA * 2 || f.x > kameraX + BREDD + RUTA * 2) continue;
+    let bild;
+    if (!f.levande) bild = BILD.slime_normal_flat;
+    else bild = f.typ === "E" ? BILD["slime_normal_walk_" + steg] : BILD["frys_walk_" + steg];
+    ctx.save();
+    ctx.translate(Math.round(f.x - kameraX), f.y);
+    if (f.vx > 0) ctx.scale(-1, 1);   // fienderna tittar åt vänster från början
+    ctx.drawImage(bild, -32, -64);
+    ctx.restore();
+  }
+}
+
+function ritaSpelare() {
+  const s = spelare;
+  if (s.osarbar > 0 && lage === "spel" && Math.floor(tid * 12) % 2) return;  // blinkar när man är osårbar
+  let bild;
+  if (lage === "dor") bild = BILD.character_green_hit;
+  else if (s.frusen > 0) bild = BILD.character_green_frusen;
+  else if (lage === "start") bild = BILD.character_green_front;
+  else if (!s.paMarken) bild = BILD.character_green_jump;
+  else if (s.vx !== 0) bild = Math.floor(s.gangTid * 9) % 2 ? BILD.character_green_walk_a : BILD.character_green_walk_b;
+  else bild = BILD.character_green_idle;
+  // bilden är 128 px stor – vi ritar den lite mindre så att den passar banan
+  const storlek = 96;
+  ctx.save();
+  ctx.translate(Math.round(s.x - kameraX), Math.round(s.y));
+  if (s.riktning < 0) ctx.scale(-1, 1);
+  ctx.drawImage(bild, -storlek / 2, -storlek, storlek, storlek);
+  ctx.restore();
+  if (s.frusen > 0) {
+    for (let i = 0; i < 3; i++) {
+      const v = tid * 4 + i * 2.1;
+      ctx.fillStyle = "rgba(220, 245, 255, 0.9)";
+      ctx.fillRect(Math.round(s.x - kameraX + Math.cos(v) * 40) - 3, Math.round(s.y - 45 + Math.sin(v) * 40) - 3, 6, 6);
+    }
+  }
+}
+
+function ritaPartiklar() {
+  for (const p of partiklar) {
+    ctx.globalAlpha = Math.min(1, p.tid * 3);
+    ctx.fillStyle = p.farg;
+    ctx.fillRect(Math.round(p.x - kameraX - p.storlek / 2), Math.round(p.y - p.storlek / 2), p.storlek, p.storlek);
+  }
+  ctx.globalAlpha = 1;
+  for (const t of flytText) {
+    ctx.globalAlpha = Math.min(1, t.tid * 2);
+    textMedKant(t.text, t.x - kameraX, t.y, 30, t.farg);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function ritaHud() {
+  ctx.drawImage(BILD.hud_player_green, 70, 14, 56, 56);
+  textMedKant("× " + liv, 132, 56, 34, "#fff", "left");
+  ctx.drawImage(BILD.hud_coin, 220, 14, 56, 56);
+  textMedKant("× " + mynt, 282, 56, 34, "#fff", "left");
+  textMedKant(bana ? bana.namn.toUpperCase() : "", BREDD / 2, 54, 30, "#fff");
+  textMedKant(String(poang).padStart(6, "0"), BREDD - 70, 56, 34, "#ffe14d", "right");
+}
+
+function ritaRuta(y, h) {
+  ctx.fillStyle = "rgba(20, 30, 50, 0.72)";
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(BREDD / 2 - 360, y, 720, h, 24);
+  else ctx.rect(BREDD / 2 - 360, y, 720, h);
+  ctx.fill();
+}
+
+function ritaStart() {
+  ritaRuta(110, 470);
+  textMedKant("PLATFORMS", BREDD / 2, 200, 84, "#7ee081");
+  textMedKant("Spring, hoppa, samla mynt – och nå målflaggan!", BREDD / 2, 250, 24, "#fff");
+  const topp = hamtaTopp();
+  textMedKant("TOPP 5", BREDD / 2, 315, 28, "#ffe14d");
+  if (topp.length === 0) textMedKant("Inga rekord än", BREDD / 2, 360, 24, "#cfe8ff");
+  topp.forEach((t, i) => textMedKant((i + 1) + ".  " + t.namn + "   " + t.poang, BREDD / 2, 355 + i * 34, 26, "#fff"));
+  if (Math.floor(tid * 2) % 2 === 0) {
+    textMedKant(PEKSKARM ? "TRYCK PÅ SKÄRMEN FÖR ATT BÖRJA" : "TRYCK MELLANSLAG FÖR ATT BÖRJA", BREDD / 2, 550, 30, "#7ee081");
+  }
+}
+
+function rita() {
+  ctx.clearRect(0, 0, BREDD, HOJD);
+  if (lage === "laddar") {
+    ctx.fillStyle = "#87c8f0";
+    ctx.fillRect(0, 0, BREDD, HOJD);
+    textMedKant("Laddar …", BREDD / 2, HOJD / 2, 40);
+    return;
+  }
+  ritaBakgrund();
+  ritaBana();
+  ritaFlaggor();
+  ritaMynt();
+  ritaFiender();
+  ritaSpelare();
+  ritaPartiklar();
+
+  if (lage === "start") { ritaStart(); return; }
+  ritaHud();
+
+  if (lage === "klar") {
+    ritaRuta(200, 220);
+    textMedKant(bana.namn.toUpperCase() + " KLAR!", BREDD / 2, 285, 64, "#7ee081");
+    textMedKant("Tidsbonus: +" + bonus, BREDD / 2, 350, 32, "#ffe14d");
+  }
+  if (lage === "byggsAvDig") {
+    ritaRuta(180, 290);
+    textMedKant("DU KLARADE ALLA BANOR!", BREDD / 2, 265, 54, "#7ee081");
+    textMedKant("Bana " + (BANOR.length + 1) + " – byggs av dig!", BREDD / 2, 335, 40, "#ffe14d");
+    textMedKant("Poäng: " + poang, BREDD / 2, 400, 30, "#fff");
+  }
+  if (lage === "gameover") {
+    ritaRuta(220, 200);
+    textMedKant("GAME OVER", BREDD / 2, 315, 80, "#ff6b6b");
+    textMedKant("Poäng: " + poang, BREDD / 2, 375, 32, "#fff");
+  }
+  if (lage === "namn") {
+    ritaRuta(150, 330);
+    textMedKant("NYTT REKORD!", BREDD / 2, 230, 56, "#ffe14d");
+    textMedKant(String(poang), BREDD / 2, 295, 48, "#fff");
+    if (PEKSKARM) textMedKant("Skriv ditt namn nedanför", BREDD / 2, 350, 26, "#cfe8ff");
+    else {
+      let visa = "";
+      for (let i = 0; i < 3; i++) visa += i < namn.length ? namn[i] : (i === namn.length && Math.floor(tid * 3) % 2 ? " " : "_");
+      textMedKant(visa.split("").join(" "), BREDD / 2, 385, 56, "#fff");
+      textMedKant("Skriv tre bokstäver · ENTER = spara", BREDD / 2, 440, 22, "#cfe8ff");
+    }
+  }
+}
+
+// ---------- TANGENTBORDET ----------
+const tangenter = {};
+addEventListener("keydown", (e) => {
+  if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(e.key)) e.preventDefault();
+  if (lage === "namn") {
+    const t = e.key.toUpperCase();
+    if (t.length === 1 && /[A-ZÅÄÖ]/.test(t) && namn.length < 3) namn += t;
+    else if (e.key === "Backspace") namn = namn.slice(0, -1);
+    else if (e.key === "Enter") sparaNamnet();
+    return;
+  }
+  if (!tangenter[e.key] && (e.key === " " || e.key === "ArrowUp")) {
+    if (lage === "start") nyttSpel();
+    else hoppa();
+  }
+  tangenter[e.key] = true;
+});
+addEventListener("keyup", (e) => { tangenter[e.key] = false; });
+
+// ---------- KNAPPAR PÅ SKÄRMEN (mobil och surfplatta) ----------
+for (const knapp of document.querySelectorAll("[data-hall]")) {
+  const tangent = knapp.dataset.hall;
+  const ner = (e) => { e.preventDefault(); tangenter[tangent] = true; knapp.classList.add("tryckt"); };
+  const upp = () => { tangenter[tangent] = false; knapp.classList.remove("tryckt"); };
+  knapp.addEventListener("pointerdown", ner);
+  for (const h of ["pointerup", "pointercancel", "pointerleave"]) knapp.addEventListener(h, upp);
+}
+const hoppKnapp = document.getElementById("kHoppa");
+hoppKnapp.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  hoppKnapp.classList.add("tryckt");
+  if (lage === "start") nyttSpel(); else hoppa();
+});
+for (const h of ["pointerup", "pointercancel", "pointerleave"]) hoppKnapp.addEventListener(h, () => hoppKnapp.classList.remove("tryckt"));
+canvas.addEventListener("pointerdown", () => { if (lage === "start") nyttSpel(); });
+
+// highscore-namnet på mobilen
+const namnRuta = document.getElementById("namnRuta");
+const namnInput = document.getElementById("namnInput");
+namnInput.addEventListener("input", () => {
+  namnInput.value = namnInput.value.toUpperCase().replace(/[^A-ZÅÄÖ]/g, "").slice(0, 3);
+  namn = namnInput.value;
+});
+namnInput.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") sparaNamnet(); });
+document.getElementById("namnSpara").addEventListener("click", sparaNamnet);
+setInterval(() => {
+  const visa = PEKSKARM && lage === "namn";
+  if (visa && namnRuta.style.display !== "flex") namnInput.value = "";
+  namnRuta.style.display = visa ? "flex" : "none";
+}, 100);
+
+// anpassa storleken på mobilen
+function anpassaStorlek() {
+  if (!PEKSKARM) return;
+  canvas.style.width = Math.floor(Math.min(innerWidth, innerHeight * BREDD / HOJD)) + "px";
+}
+addEventListener("resize", anpassaStorlek);
+addEventListener("orientationchange", () => setTimeout(anpassaStorlek, 300));
+if (window.visualViewport) visualViewport.addEventListener("resize", anpassaStorlek);
+anpassaStorlek();
+
+// ---------- FULLSKÄRM ----------
+(function () {
+  const knapp = document.getElementById("helskarm");
+  const tips = document.getElementById("helskarmTips");
+  const somApp = matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches || navigator.standalone;
+  const kanHelskarm = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+  const arIphone = /iPhone|iPod/.test(navigator.userAgent);
+  if (somApp || (!kanHelskarm && !arIphone)) { knapp.style.display = "none"; return; }
+  knapp.addEventListener("click", async () => {
+    if (!kanHelskarm) { tips.style.display = "flex"; return; }
+    try {
+      if (document.fullscreenElement || document.webkitFullscreenElement) {
+        (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      } else {
+        const el = document.documentElement;
+        await (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
+        if (screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(() => {});
+      }
+    } catch (e) {}
+  });
+  tips.addEventListener("click", () => { tips.style.display = "none"; });
+  const uppdateraIkon = () => { knapp.textContent = (document.fullscreenElement || document.webkitFullscreenElement) ? "✕" : "⛶"; };
+  document.addEventListener("fullscreenchange", uppdateraIkon);
+  document.addEventListener("webkitfullscreenchange", uppdateraIkon);
+})();
+
+// ---------- STARTA ----------
+let forraTid = performance.now();
+function loop(nu) {
+  const dt = Math.min((nu - forraTid) / 1000, 1 / 30);
+  forraTid = nu;
+  if (lage === "laddar" && bilderKvar <= 0) visaStart();
+  if (lage !== "laddar") uppdatera(dt);
+  rita();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

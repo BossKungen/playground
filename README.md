@@ -12,8 +12,14 @@ playground/
 ├── lunar-lander/
 │   ├── index.html      ← Lunar Lander
 │   └── SPEC.md         ← planen för spelet
-└── blitzen/
-    ├── index.html      ← Blitzen
+├── blitzen/
+│   ├── index.html      ← Blitzen
+│   └── SPEC.md         ← planen för spelet
+└── platforms/
+    ├── index.html      ← Platforms
+    ├── banor.js        ← banorna, ritade med tecken
+    ├── grafik/         ← bilder från Kenney (CC0)
+    ├── ljud/           ← ljud från Kenney (CC0)
     └── SPEC.md         ← planen för spelet
 ```
 
@@ -89,3 +95,21 @@ Planet sjunker en rad för varje varv över staden. Bomba bort alla hus så att 
 - Landning: 100 × nivå i bonus, och sedan nästa nivå med högre hus och snabbare plan
 - Krockar du med ett hus är det game over
 - En "provpilot" i koden testar att varje stad går att klara innan den visas
+
+---
+
+## 🏃 Platforms
+
+Ett modernt plattformsspel med grafik från [Kenney](https://www.kenney.nl) (New Platformer Pack, CC0). Se `platforms/SPEC.md`.
+
+| Dator | Mobil | Vad händer |
+|---|---|---|
+| ← → | ◀ ▶ | Spring |
+| ↑ / Mellanslag | HOPPA | Hoppa, och tryck igen i luften för dubbelhopp |
+
+- Mynt: 10 poäng, och 100 mynt ger ett extra liv
+- Lila slem: hoppa på det (+100), men nuddar du det förlorar du ett liv
+- Blått isblock: undvik det! Du fryser och tappar hälften av dina mynt
+- Kontrollpunkt mitt i varje bana, och tidsbonus vid målflaggan
+
+**Rita egna banor** i `platforms/banor.js`. Varje tecken är en ruta: `=` mark, `o` mynt, `E` fiende, `F` frysfiende, `K` kontrollpunkt, `|` mål, `@` start, `b` buske, `g` gräs, `m` svamp.
