@@ -2,7 +2,14 @@
 <html lang="sv">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="../manifest.json">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Playground">
+
 <title>Lunar Lander</title>
 <style>
   body {
@@ -57,11 +64,33 @@
     margin-top: 6px; padding: 8px 14px; font: inherit; font-size: 14px; cursor: pointer;
     background: #44e239; color: #000; border: none; border-radius: 4px;
   }
+
+  /* ---------- fullskärm ---------- */
+  #helskarm {
+    position: fixed; top: 8px; right: 8px; z-index: 20;
+    width: 40px; height: 40px; border-radius: 50%; border: none; cursor: pointer;
+    background: rgba(0, 0, 0, 0.5); color: #fff; font-size: 20px; line-height: 40px; padding: 0;
+  }
+  #helskarmTips {
+    display: none; position: fixed; inset: 0; z-index: 30;
+    background: rgba(0, 0, 0, 0.88); color: #fff; font: 18px system-ui, sans-serif;
+    align-items: center; justify-content: center; text-align: center; padding: 30px; line-height: 1.6;
+  }
+  #helskarmTips b { color: #ffb627; }
 </style>
 </head>
 <body>
 
 <a class="tillbaka" href="../index.html">← Alla spel</a>
+<button id="helskarm" title="Fullskärm">⛶</button>
+<div id="helskarmTips">
+  <div>
+    På iPhone fungerar inte fullskärm direkt i Safari.<br><br>
+    Tryck på <b>Dela-knappen</b> (fyrkanten med pilen) och välj<br><b>Lägg till på hemskärmen</b>.<br><br>
+    Öppna sedan Playground från hemskärmen, så får du hela skärmen.<br><br>
+    <small>(tryck för att stänga)</small>
+  </div>
+</div>
 <canvas id="spel"></canvas>
 <div id="namnRuta">
   <input id="namnInput" maxlength="3" autocomplete="off" autocorrect="off" autocapitalize="characters" placeholder="ABC">
@@ -666,7 +695,7 @@ function rita() {
 // Tryck till vänster eller höger = flytta. Svep nedåt = störtdyk.
 let pekStart = null;
 document.addEventListener("pointerdown", (e) => {
-  if (e.pointerType === "mouse" || e.target.closest("a, input, button, #kameraRuta")) return;
+  if (e.pointerType === "mouse" || e.target.closest("a, input, button, #kameraRuta, #helskarmTips")) return;
   pekStart = { x: e.clientX, y: e.clientY };
   startaLjud();
 });
@@ -717,6 +746,35 @@ function loop(nu) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+
+// ---------- FULLSKÄRM ----------
+(function () {
+  const knapp = document.getElementById("helskarm");
+  const tips = document.getElementById("helskarmTips");
+  const somApp = matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches || navigator.standalone;
+  const kanHelskarm = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+  const arIphone = /iPhone|iPod/.test(navigator.userAgent);
+  if (somApp || (!kanHelskarm && !arIphone)) { knapp.style.display = "none"; return; }
+
+  knapp.addEventListener("click", async () => {
+    if (!kanHelskarm) { tips.style.display = "flex"; return; }
+    const ar = document.fullscreenElement || document.webkitFullscreenElement;
+    try {
+      if (ar) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else {
+        const el = document.documentElement;
+        await (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
+        
+      }
+    } catch (e) {}
+  });
+  tips.addEventListener("click", () => { tips.style.display = "none"; });
+  const uppdatera = () => {
+    knapp.textContent = (document.fullscreenElement || document.webkitFullscreenElement) ? "✕" : "⛶";
+  };
+  document.addEventListener("fullscreenchange", uppdatera);
+  document.addEventListener("webkitfullscreenchange", uppdatera);
+})();
 </script>
 
 <script type="module">
