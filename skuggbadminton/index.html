@@ -61,10 +61,11 @@
     font: bold 26px system-ui, sans-serif; width: 4.5em; text-align: center; text-transform: uppercase;
     border: 3px solid #ffb627; border-radius: 10px; padding: 6px; -webkit-user-select: text; user-select: text;
   }
-  #kalibreraKnapp {
-    position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 20; font-size: 13px; padding: 7px 10px;
-    background: rgba(0, 0, 0, 0.45); color: #fff;
-  }
+  #toppRad { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 20; display: flex; gap: 8px; }
+  #toppRad button { font-size: 13px; padding: 7px 10px; background: rgba(0, 0, 0, 0.5); color: #fff; }
+  #toppRad button.aktiv { background: #66bb6a; }
+  body.valjer .ruta { display: none !important; }
+  body.valjer canvas { cursor: crosshair; }
   #avslutaKnapp { position: fixed; top: 10px; right: 10px; z-index: 20; background: rgba(0, 0, 0, 0.5); color: #fff; }
 </style>
 </head>
@@ -73,7 +74,10 @@
 <a class="tillbaka" href="../index.html">← Alla spel</a>
 <canvas id="spel"></canvas>
 <video id="video" playsinline muted style="display:none"></video>
-<button id="kalibreraKnapp">Kalibrering</button>
+<div id="toppRad">
+  <button id="fargKnapp">🎨 Välj racketfärg</button>
+  <button id="kalibreraKnapp">Kalibrering</button>
+</div>
 <button id="avslutaKnapp" class="doljd">Avsluta</button>
 
 <!-- startrutan -->
@@ -142,6 +146,10 @@ const INST = {
   ringRadie: 1.3,         // hur nära ringen racketen måste passera
   racketLangd: 1.2,       // racketens huvud räknas ut genom att förlänga underarmen så här mycket
 
+  // racketfärgen (till exempel en neongrön duk på racketens huvud)
+  fargTolerans: 22,       // hur mycket nyansen får skilja (grader på färghjulet)
+  minFargPixlar: 6,       // så stor måste färgfläcken vara för att räknas
+
   // hastighet
   axelbreddMeter: 0.40,   // en axelbredd i verkligheten (meter)
   racketFaktor: 2.2,      // racketens huvud rör sig så här mycket snabbare än handleden
@@ -160,9 +168,8 @@ const canvas = document.getElementById("spel");
 const ctx = canvas.getContext("2d");
 let B = 1280, H = 720;
 function anpassaStorlek() {
-  const portratt = innerHeight > innerWidth;
-  B = portratt ? 720 : 1280;
-  H = portratt ? 1280 : 720;
+  if (innerHeight > innerWidth) { H = 1280; B = Math.round(1280 * innerWidth / innerHeight); }
+  else { B = 1280; H = Math.round(1280 * innerHeight / innerWidth); }
   canvas.width = B;
   canvas.height = H;
 }
@@ -209,6 +216,115 @@ $("kameraKnapp").onclick = async () => {
   }
 };
 
+// ---------- RACKETFÄRGEN ----------
+// AI:n känner bara igen kroppen, inte racketen. Därför letar vi efter en ovanlig färg
+// (till exempel en neongrön duk) i en liten kopia av kamerabilden.
+const SPAR_SKALA = 0.15;
+const litenCanvas = document.createElement("canvas");
+const lctx = litenCanvas.getContext("2d", { willReadFrequently: true });
+const maskCanvas = document.createElement("canvas");
+const mctx = maskCanvas.getContext("2d");
+let farg = null;
+try { farg = JSON.parse(localStorage.getItem("skuggRacketfarg")); } catch (e) {}
+let valjerFarg = false;
+let racketFarg = { hittad: false, x: 0, y: 0, pixlar: 0 };
+
+function tillHSV(r, g, b) {
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  let h = 0;
+  if (d) {
+    if (max === r) h = ((g - b) / d) % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h *= 60;
+    if (h < 0) h += 360;
+  }
+  return { h, s: max ? d / max : 0, v: max / 255 };
+}
+
+function litenBild() {
+  const lb = Math.round(B * SPAR_SKALA), lh = Math.round(H * SPAR_SKALA);
+  if (litenCanvas.width !== lb || litenCanvas.height !== lh) { litenCanvas.width = maskCanvas.width = lb; litenCanvas.height = maskCanvas.height = lh; }
+  const vb = video.videoWidth, vh = video.videoHeight;
+  const skala = Math.max(lb / vb, lh / vh);
+  lctx.save();
+  lctx.translate(lb, 0);
+  lctx.scale(-1, 1);
+  lctx.drawImage(video, (lb - vb * skala) / 2, (lh - vh * skala) / 2, vb * skala, vh * skala);
+  lctx.restore();
+  return lctx.getImageData(0, 0, lb, lh);
+}
+
+function letaEfterFarg() {
+  if (!farg || !video.videoWidth) { racketFarg.hittad = false; return; }
+  const bild = litenBild();
+  const w = bild.width, h = bild.height, data = bild.data;
+  const mask = new Uint8Array(w * h);
+  const maskBild = mctx.createImageData(w, h);
+  for (let i = 0; i < w * h; i++) {
+    const c = tillHSV(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]);
+    let dh = Math.abs(c.h - farg.h);
+    if (dh > 180) dh = 360 - dh;
+    if (dh < INST.fargTolerans && c.s > Math.max(0.3, farg.s * 0.55) && c.v > Math.max(0.2, farg.v * 0.45)) {
+      mask[i] = 1;
+      maskBild.data[i * 4 + 1] = 255; maskBild.data[i * 4 + 3] = 255;
+    } else {
+      maskBild.data[i * 4 + 3] = 120;
+    }
+  }
+  mctx.putImageData(maskBild, 0, 0);
+  // hitta den största sammanhängande fläcken
+  const besokt = new Uint8Array(w * h), ko = new Int32Array(w * h);
+  let basta = null;
+  for (let i = 0; i < w * h; i++) {
+    if (!mask[i] || besokt[i]) continue;
+    let n = 0, sx = 0, sy = 0, fram = 0, bak = 0;
+    ko[bak++] = i; besokt[i] = 1;
+    while (fram < bak) {
+      const j = ko[fram++], x = j % w, y = (j / w) | 0;
+      n++; sx += x; sy += y;
+      if (x > 0 && mask[j - 1] && !besokt[j - 1]) { besokt[j - 1] = 1; ko[bak++] = j - 1; }
+      if (x < w - 1 && mask[j + 1] && !besokt[j + 1]) { besokt[j + 1] = 1; ko[bak++] = j + 1; }
+      if (y > 0 && mask[j - w] && !besokt[j - w]) { besokt[j - w] = 1; ko[bak++] = j - w; }
+      if (y < h - 1 && mask[j + w] && !besokt[j + w]) { besokt[j + w] = 1; ko[bak++] = j + w; }
+    }
+    if (!basta || n > basta.n) basta = { n, x: sx / n, y: sy / n };
+  }
+  if (basta && basta.n >= INST.minFargPixlar) racketFarg = { hittad: true, x: basta.x / SPAR_SKALA, y: basta.y / SPAR_SKALA, pixlar: basta.n };
+  else racketFarg = { hittad: false, x: 0, y: 0, pixlar: basta ? basta.n : 0 };
+}
+
+function uppdateraFargKnapp() {
+  $("fargKnapp").textContent = valjerFarg ? "Klicka på racketen i bilden …" : farg ? "🎨 Byt racketfärg" : "🎨 Välj racketfärg";
+  $("fargKnapp").classList.toggle("aktiv", valjerFarg);
+  document.body.classList.toggle("valjer", valjerFarg);
+}
+$("fargKnapp").onclick = () => {
+  if (!video.videoWidth) { alert("Starta kameran först."); return; }
+  valjerFarg = !valjerFarg;
+  uppdateraFargKnapp();
+};
+canvas.addEventListener("pointerdown", (e) => {
+  if (!valjerFarg) return;
+  const bild = litenBild();
+  const x = Math.round(e.clientX / innerWidth * bild.width), y = Math.round(e.clientY / innerHeight * bild.height);
+  let r = 0, g = 0, b = 0, n = 0;
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const xx = x + dx, yy = y + dy;
+    if (xx < 0 || yy < 0 || xx >= bild.width || yy >= bild.height) continue;
+    const i = (yy * bild.width + xx) * 4;
+    r += bild.data[i]; g += bild.data[i + 1]; b += bild.data[i + 2]; n++;
+  }
+  const c = tillHSV(r / n, g / n, b / n);
+  if (c.s < 0.25) { popup("Färgen är för blek – välj något med starkare färg", "#ff6b6b"); return; }
+  farg = c;
+  try { localStorage.setItem("skuggRacketfarg", JSON.stringify(farg)); } catch (e) {}
+  valjerFarg = false;
+  uppdateraFargKnapp();
+  popup("Racketfärgen är vald!", "#8fe493");
+});
+uppdateraFargKnapp();
+
 // ---------- KROPPEN ----------
 // Punkter i MediaPipe Pose: 0 = näsa, 11/12 = axlar, 13/14 = armbågar, 15/16 = handleder (vänster/höger)
 let kropp = null;        // senaste kroppen i skärmkoordinater
@@ -233,11 +349,14 @@ function lasKropp(punkter, tid) {
   const handled = P[r.handled], armbage = P[r.armbage];
   // racketsidan: åt vilket håll på skärmen racketarmens axel sitter
   const sida = Math.sign(P[r.axel].x - mitt.x) || (hand === "hoger" ? 1 : -1);
-  const racket = {
+  // racketens huvud: från färgen om den syns, annars en gissning (förlängd underarm)
+  let racket = {
     x: handled.x + (handled.x - armbage.x) * INST.racketLangd,
     y: handled.y + (handled.y - armbage.y) * INST.racketLangd,
   };
-  return { P, mitt, axelBredd, sida, handled, armbage, racket, tid,
+  let racketKalla = "gissning";
+  if (racketFarg.hittad) { racket = { x: racketFarg.x, y: racketFarg.y }; racketKalla = "farg"; }
+  return { P, mitt, axelBredd, sida, handled, armbage, racket, racketKalla, tid,
            syns: vAxel.syns > 0.5 && hAxel.syns > 0.5 && handled.syns > 0.3 };
 }
 
@@ -246,12 +365,21 @@ let sving = null;          // pågående sving
 let spar = [];             // racketens bana (för ljusspåret)
 let senasteSlag = null;    // det senast avslutade slaget
 let fartNu = 0;            // handledens fart i axelbredder per sekund
+let forraFargPunkt = null;
 
 function uppdateraSlag(k) {
   if (!jamnHand) jamnHand = { x: k.handled.x, y: k.handled.y, tid: k.tid };
   const ny = { x: jamnHand.x * 0.4 + k.handled.x * 0.6, y: jamnHand.y * 0.4 + k.handled.y * 0.6, tid: k.tid };
   const dt = Math.max(0.001, (ny.tid - jamnHand.tid) / 1000);
-  const fart = Math.hypot(ny.x - jamnHand.x, ny.y - jamnHand.y) / dt / axelRef;
+  let fart = Math.hypot(ny.x - jamnHand.x, ny.y - jamnHand.y) / dt / axelRef;
+  // syns racketfärgen mäter vi racketens huvud i stället (omräknat så att gränserna fortfarande passar)
+  if (k.racketKalla === "farg") {
+    if (forraFargPunkt && k.tid - forraFargPunkt.tid < 150) {
+      const d = Math.hypot(k.racket.x - forraFargPunkt.x, k.racket.y - forraFargPunkt.y);
+      fart = d / Math.max(0.001, (k.tid - forraFargPunkt.tid) / 1000) / axelRef / INST.racketFaktor;
+    }
+    forraFargPunkt = { x: k.racket.x, y: k.racket.y, tid: k.tid };
+  } else forraFargPunkt = null;
   fartNu = fartNu * 0.3 + fart * 0.7;
   jamnHand = ny;
 
@@ -262,10 +390,11 @@ function uppdateraSlag(k) {
   while (spar.length && k.tid - spar[0].tid > 700) spar.shift();
 
   if (!sving && fartNu > INST.startFart) {
-    sving = { start: k.tid, toppFart: 0, topp: null, bana: [], bilder: [] };
+    sving = { start: k.tid, toppFart: 0, topp: null, bana: [], handBana: [], bilder: [] };
   }
   if (sving) {
     sving.bana.push({ x: k.racket.x, y: k.racket.y });
+    sving.handBana.push({ x: k.handled.x, y: k.handled.y });
     sving.bilder.push({ fart: fartNu, handledX: k.handled.x, handledY: k.handled.y, mittX: k.mitt.x, mittY: k.mitt.y, sida: k.sida, tid: k.tid });
     if (fartNu > sving.toppFart) sving.toppFart = fartNu;
     if (fartNu < INST.slutFart || k.tid - sving.start > 900) {
@@ -295,7 +424,7 @@ function slagKlart(s) {
   s.topp = { handledX: medel("handledX"), handledY: medel("handledY"), mittX: medel("mittX"), mittY: medel("mittY"),
              sida: snabba[0].sida, tid: medel("tid") };
   const k = klassificera(s.topp);
-  senasteSlag = { ...k, kmh: kmh(s.toppFart), tid: s.topp.tid, bana: s.bana, visas: 1.6, toppFart: s.toppFart };
+  senasteSlag = { ...k, kmh: kmh(s.toppFart), tid: s.topp.tid, bana: s.bana, handBana: s.handBana, visas: 1.6, toppFart: s.toppFart };
   if (lage === "spel") bedomSlag(senasteSlag);
   if (lage === "fritt") {
     sparaFrittRekord(senasteSlag);
@@ -364,7 +493,8 @@ function bedomSlag(slag) {
   if (!iTid) return;
   // passerade racketen nära ringen?
   let narmast = Infinity;
-  for (const p of slag.bana) narmast = Math.min(narmast, Math.hypot(p.x - boll.mal.x, p.y - boll.mal.y));
+  // racketen eller handleden räcker (handleden som reserv om racketen inte syntes)
+  for (const p of [...slag.bana, ...slag.handBana]) narmast = Math.min(narmast, Math.hypot(p.x - boll.mal.x, p.y - boll.mal.y));
   const nara = narmast < INST.ringRadie * axelRef;
   if (slag.typ === boll.typ && nara) {
     const perfekt = Math.abs(slag.tid - ankomst) / 1000 < INST.perfektTid;
@@ -566,7 +696,7 @@ function ritaHud() {
     text(poang + " p", 30, H - 30, 48, "#ffe14d", "left");
   }
   if (lage === "fritt") {
-    text("FRITT LÄGE", B / 2, 70, 44, "#fff");
+    text("FRITT LÄGE", B / 2, 110, 44, "#fff");
     const rek = hamta("skuggFritt");
     let y = H - 150;
     for (const typ of SLAG_TYPER) {
@@ -593,7 +723,7 @@ function ritaKalibrering() {
   if (!kalibrering) return;
   const k = kropp;
   ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
-  ctx.fillRect(10, 60, 430, 250);
+  ctx.fillRect(10, 60, 460, 280);
   const rader = [
     "KALIBRERING  (tryck K för att dölja)",
     "Fart nu: " + fartNu.toFixed(1) + " axelbredder/s",
@@ -606,6 +736,7 @@ function ritaKalibrering() {
     rader.push("  höjd: " + senasteSlag.hojd.toFixed(2) + "  (högt om < " + INST.hogLagGrans + ")");
   }
   if (k) rader.push("Synlig: " + (k.syns ? "ja" : "nej"));
+  rader.push("Racketfärg: " + (!farg ? "ingen vald" : racketFarg.hittad ? "hittad (" + racketFarg.pixlar + " px)" : "syns inte (" + racketFarg.pixlar + " px)"));
   ctx.font = "18px ui-monospace, Menlo, monospace";
   ctx.textAlign = "left";
   ctx.fillStyle = "#9af7fd";
@@ -623,6 +754,39 @@ function ritaKalibrering() {
   }
 }
 
+function ritaFarg() {
+  if (valjerFarg) {
+    ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+    ctx.fillRect(0, H / 2 - 60, B, 110);
+    text("Håll upp racketen och klicka på den färgade duken i bilden", B / 2, H / 2, Math.min(34, B / 26), "#8fe493");
+  }
+  if (!farg) return;
+  if (racketFarg.hittad) {
+    ctx.strokeStyle = "#39ff14";
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(racketFarg.x, racketFarg.y, 26, 0, Math.PI * 2); ctx.stroke();
+  }
+  // liten ruta som visar vad spelet ser som "racketfärg"
+  if (maskCanvas.width) {
+    const w = Math.min(260, B * 0.22), h = w * maskCanvas.height / maskCanvas.width;
+    const x = B - w - 14, y = 60;
+    ctx.fillStyle = "#000";
+    ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(maskCanvas, x, y, w, h);
+    ctx.imageSmoothingEnabled = true;
+    if (racketFarg.hittad) {
+      ctx.strokeStyle = "#ff5d8f";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(x + racketFarg.x / B * w, y + racketFarg.y / H * h, 7, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.font = "600 14px system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillStyle = racketFarg.hittad ? "#8fe493" : "#ff8a80";
+    ctx.fillText(racketFarg.hittad ? "Racketen hittad" : "Ser inte racketen", x, y + h + 18);
+  }
+}
+
 // ---------- HUVUDLOOPEN ----------
 let forraTid = performance.now();
 function loop(nu) {
@@ -632,6 +796,7 @@ function loop(nu) {
   // AI:n tittar på den senaste kamerabilden
   if (posAI && video.readyState >= 2 && video.currentTime !== senasteVideoTid) {
     senasteVideoTid = video.currentTime;
+    letaEfterFarg();
     const svar = posAI.detectForVideo(video, nu);
     if (svar.landmarks && svar.landmarks.length) {
       kropp = lasKropp(svar.landmarks[0], nu);
@@ -676,6 +841,7 @@ function loop(nu) {
   if (kropp && kropp.syns) { ritaSpar(); ritaSkelett(kropp); }
   ritaBoll(nu);
   ritaHud();
+  ritaFarg();
   ritaKalibrering();
   requestAnimationFrame(loop);
 }

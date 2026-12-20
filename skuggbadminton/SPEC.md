@@ -20,6 +20,9 @@ Ställ dig framför kameran med en riktig racket. Fjäderbollar flyger mot dig p
 
 Det ger fyra slag: **hög forehand, hög backhand, låg forehand och låg backhand.**
 
+### Racketen
+AI:n känner bara igen kroppen, inte racketen. Därför sätter man något i en **stark färg** på racketens huvud, till exempel en neongrön duk, och **klickar på den** i kamerabilden (knappen *Välj racketfärg*). Spelet letar sedan efter den färgen i varje bild. Utan färg gissar spelet var racketen är genom att förlänga underarmen.
+
 ### Hur hårt?
 - Spelet mäter hur snabbt handleden rör sig under slaget.
 - Hastigheten jämförs med **axelbredden** (cirka 40 cm), så att det fungerar oavsett hur långt från kameran man står.
@@ -82,7 +85,6 @@ Högst upp i koden, så att man kan ändra själv:
 ---
 
 ## Idéer till version 2 (inte nu)
-- **Färgad tejp på racketramen** som spelet följer, för att mäta racketens hastighet ännu bättre
 - Fler slag: smash, dropp och nätslag
 - **Teknikcoach** som ger tips, till exempel *"Höj armbågen!"*
 - Två spelare som turas om
