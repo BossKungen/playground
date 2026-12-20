@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Badminton</title>
+<style>
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: #161d29;
+    color: #e8edf3;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  canvas {
+    max-width: 100vw;
+    height: auto;
+    border-radius: 10px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+  }
+  .hjalp {
+    margin-top: 14px;
+    font-size: 15px;
+    opacity: 0.85;
+    text-align: center;
+    line-height: 2;
+  }
+  kbd {
+    background: #2b3648;
+    border: 1px solid #44526a;
+    border-bottom-width: 3px;
+    border-radius: 5px;
+    padding: 1px 7px;
+    font-family: inherit;
+    font-size: 13px;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="spel" width="960" height="540"></canvas>
+
+<div class="hjalp">
+  <kbd>←</kbd> <kbd>→</kbd> spring &nbsp;·&nbsp;
+  <kbd>↑</kbd> hoppa &nbsp;·&nbsp;
+  <kbd>Mellanslag</kbd> slå &nbsp;·&nbsp;
+  hoppa + slå = <b>smash</b> &nbsp;·&nbsp;
+  håll <kbd>↓</kbd> + slå = <b>dropp</b>
+</div>
+
+<script>
+// =====================================================================
+//  INSTÄLLNINGAR – ändra siffrorna och se vad som händer!
+// =====================================================================
+const INST = {
+  gravitation: 800,       // hur hårt fjäderbollen dras nedåt
+  luftmotstand: 0.0022,   // högre = bollen bromsar in mer (som en riktig fjäderboll)
+  spelarFart: 420,        // hur snabbt du springer
+  hoppKraft: 620,         // hur högt du hoppar
+  slagTid: 0.22,          // hur länge ett racketslag pågår (sekunder)
+  datornFart: 340,        // högre = snabbare och svårare motståndare
+  datornMissChans: 0.06,  // chansen att datorn missar (0.06 = 6 %)
+  vinstPoang: 21,         // hur många poäng man spelar till
+};
+
+// =====================================================================
+//  PLANEN
+// =====================================================================
+const canvas = document.getElementById("spel");
+const ctx = canvas.getContext("2d");
+
+const BREDD = 960, HOJD = 540;
+const GOLV = 470;            // y-värdet där golvet är
+const NAT_X = 480;           // nätets position (mitt på planen)
+const NAT_TOPP = 350;        // hur högt nätet når
+const VANSTER_LINJE = 60;    // vänster baslinje
+const HOGER_LINJE = 900;     // höger baslinje
+
+// =====================================================================
+//  TANGENTBORDET
+// =====================================================================
+const tangenter = {};
+
+addEventListener("keydown", (e) => {
+  if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(e.key)) {
+    e.preventDefault(); // så att sidan inte scrollar
+  }
+  if (!tangenter[e.key]) nyTryckning(e.key);
+  tangenter[e.key] = true;
+});
+addEventListener("keyup", (e) => { tangenter[e.key] = false; });
+
+function nyTryckning(tangent) {
+  if (tangent === " ") {
+    if (lage === "serve" && servare === du) serva(du);
+    else if (lage === "spel") svinga(du);
+  }
+  if (tangent === "ArrowUp") hoppa(du);
+  if (tangent === "Enter" && lage === "slut") nyMatch();
+}
+
+// =====================================================================
+//  SPELARNA
+// =====================================================================
+function nySpelare(namn, startX, riktning, farg) {
+  return {
+    namn,
+    x: startX,
+    y: GOLV,
+    vy: 0,
+    riktning,          // +1 = tittar åt höger, -1 = tittar åt vänster
+    farg,
+    slagTimer: 0,      // > 0 betyder att spelaren håller på att slå
+    slagTyp: "lyra",
+    harTraffat: false,
+    minX: riktning > 0 ? VANSTER_LINJE - 30 : NAT_X + 35,
+    maxX: riktning > 0 ? NAT_X - 35 : HOGER_LINJE + 30,
+  };
+}
+
+const du = nySpelare("Du", 200, +1, "#ffb627");
+const datorn = nySpelare("Datorn", 760, -1, "#4fc3f7");
+
+function motstandare(p) { return p === du ? datorn : du; }
+
+function hoppa(p) {
+  if (p.y >= GOLV && lage !== "slut") p.vy = -INST.hoppKraft;
+}
+
+function svinga(p, typ) {
+  if (p.slagTimer > 0) return;
+  p.slagTimer = INST.slagTid;
+  p.harTraffat = false;
+  if (typ) p.slagTyp = typ;
+  else if (p.y < GOLV - 10) p.slagTyp = "smash";       // i luften = smash
+  else if (tangenter["ArrowDown"]) p.slagTyp = "dropp"; // håll nere = dropp
+  else p.slagTyp = "lyra";
+}
+
+// Är bollen inom räckhåll för racketen?
+function iTraffzon(p) {
+  const framfor = (boll.x - p.x) * p.riktning;     // hur långt framför spelaren
+  const egenSida = (boll.x - NAT_X) * p.riktning < 0;
+  return egenSida && framfor > -40 && framfor < 85 &&
+         boll.y > p.y - 215 && boll.y < p.y - 10;
+}
+
+function kollaTraff(p) {
+  if (p.slagTimer <= 0 || p.harTraffat || senastSlog === p || !boll.iLuften) return;
+  if (iTraffzon(p)) {
+    p.harTraffat = true;
+    sla(p, p.slagTyp);
+  }
+}
+
+function fysikSpelare(p, dt) {
+  p.vy += 1700 * dt;
+  p.y += p.vy * dt;
+  if (p.y > GOLV) { p.y = GOLV; p.vy = 0; }
+  p.x = Math.max(p.minX, Math.min(p.maxX, p.x));
+  if (p.slagTimer > 0) p.slagTimer -= dt;
+}
+
+// =====================================================================
+//  FJÄDERBOLLEN
+// =====================================================================
+const boll = { x: 0, y: 0, vx: 0, vy: 0, iLuften: false, natFel: false };
+
+// Flyttar bollen en liten bit framåt i tiden.
+// Luftmotståndet växer med farten – därför bromsar en fjäderboll in så snabbt.
+function steg(b, dt) {
+  const fart = Math.hypot(b.vx, b.vy);
+  b.vx += (-INST.luftmotstand * fart * b.vx) * dt;
+  b.vy += (INST.gravitation - INST.luftmotstand * fart * b.vy) * dt;
+  b.x += b.vx * dt;
+  b.y += b.vy * dt;
+}
+
+// Låtsas skjuta iväg en boll och se var den landar (används för att sikta).
+function simulera(x, y, vx, vy) {
+  const b = { x, y, vx, vy };
+  for (let i = 0; i < 240 * 8; i++) {
+    const forraX = b.x;
+    steg(b, 1 / 240);
+    if ((forraX - NAT_X) * (b.x - NAT_X) <= 0 && forraX !== b.x && b.y > NAT_TOPP) {
+      return { x: b.x, inINatet: true };
+    }
+    if (b.y >= GOLV) return { x: b.x, inINatet: false };
+  }
+  return { x: b.x, inINatet: false };
+}
+
+// Räknar ut hur hårt man ska slå för att bollen ska landa vid malX.
+function sikta(x, y, malX, vinkel, riktning) {
+  for (let v = vinkel; v <= 80; v += 7) {
+    const a = v * Math.PI / 180;
+    let lag = 50, hog = 4000;
+    for (let i = 0; i < 26; i++) {
+      const fart = (lag + hog) / 2;
+      const r = simulera(x, y, Math.cos(a) * fart * riktning, -Math.sin(a) * fart);
+      if (r.inINatet || (r.x - x) * riktning < (malX - x) * riktning) lag = fart;
+      else hog = fart;
+    }
+    const vx = Math.cos(a) * hog * riktning, vy = -Math.sin(a) * hog;
+    const r = simulera(x, y, vx, vy);
+    if (!r.inINatet && Math.abs(r.x - malX) < 30) return { vx, vy };
+  }
+  // nödlösning: en hög lyra
+  return { vx: 0.55 * 1900 * riktning, vy: -0.83 * 1900 };
+}
+
+function sla(p, typ) {
+  const r = p.riktning;
+  const slump = (a, b) => NAT_X + r * (a + Math.random() * (b - a));
+  let malX, vinkel;
+
+  if (typ === "lyra")       { malX = slump(300, 400); vinkel = 48; }
+  else if (typ === "dropp") { malX = slump(40, 130);  vinkel = 30; }
+  else if (typ === "smash") { malX = slump(160, 340); vinkel = -28; }
+  else                      { malX = slump(250, 380); vinkel = 58; } // serve
+
+  const v = sikta(boll.x, boll.y, malX, vinkel, r);
+  boll.vx = v.vx;
+  boll.vy = v.vy;
+  senastSlog = p;
+  duellSlag++;
+
+  if (p === du) datornMissar = Math.random() < INST.datornMissChans;
+  if (typ === "smash") visaText("SMASH!", boll.x, boll.y - 30, "#ff5d5d");
+}
+
+function uppdateraBoll(dt) {
+  if (!boll.iLuften) return;
+  const delsteg = 4;
+  for (let i = 0; i < delsteg; i++) {
+    const forraX = boll.x;
+    steg(boll, dt / delsteg);
+
+    // träffade nätet?
+    if (!boll.natFel && (forraX - NAT_X) * (boll.x - NAT_X) <= 0 &&
+        forraX !== boll.x && boll.y > NAT_TOPP) {
+      boll.natFel = true;
+      boll.x = forraX;
+      boll.vx = -boll.vx * 0.15;
+    }
+    // landade på golvet?
+    if (boll.y >= GOLV) {
+      boll.y = GOLV;
+      boll.iLuften = false;
+      bollLandade();
+      return;
+    }
+  }
+}
+
+// =====================================================================
+//  POÄNG OCH SPELETS LÄGEN
+// =====================================================================
+let lage = "serve";        // "serve", "spel", "paus" eller "slut"
+let servare = du;
+let senastSlog = null;
+let poang = { du: 0, datorn: 0 };
+let pausTid = 0;
+let serveTimer = 0;
+let datornMissar = false;
+let duellSlag = 0;
+let langstaDuell = 0;
+let meddelande = "";
+const texter = [];
+
+function serva(p) {
+  lage = "spel";
+  meddelande = "";
+  boll.iLuften = true;
+  boll.natFel = false;
+  duellSlag = 0;
+  p.slagTimer = INST.slagTid;
+  p.slagTyp = "serve";
+  p.harTraffat = true;
+  sla(p, "serve");
+}
+
+function bollLandade() {
+  let vinnare;
+  const inne = boll.x >= VANSTER_LINJE && boll.x <= HOGER_LINJE;
+
+  if (boll.natFel) {
+    vinnare = motstandare(senastSlog);
+    meddelande = "I nätet!";
+  } else if (inne) {
+    vinnare = boll.x < NAT_X ? datorn : du;
+    meddelande = "";
+  } else {
+    vinnare = motstandare(senastSlog);
+    meddelande = "Ute!";
+  }
+
+  if (vinnare === du) poang.du++; else poang.datorn++;
+  langstaDuell = Math.max(langstaDuell, duellSlag);
+  meddelande = (meddelande ? meddelande + "  " : "") + "Poäng till " + vinnare.namn.toLowerCase() + "!";
+  if (vinnare === du) meddelande = meddelande.replace("till du", "till dig");
+  servare = vinnare;
+
+  const a = poang.du, b = poang.datorn;
+  const matchSlut = ((a >= INST.vinstPoang || b >= INST.vinstPoang) && Math.abs(a - b) >= 2) ||
+                    a === 30 || b === 30;
+  if (matchSlut) {
+    lage = "slut";
+    meddelande = (a > b ? "Du vann" : "Datorn vann") + " med " + a + "–" + b + "!";
+  } else {
+    lage = "paus";
+    pausTid = 1.4;
+  }
+}
+
+function startaServe() {
+  lage = "serve";
+  du.x = 200;
+  datorn.x = 760;
+  serveTimer = 1.0;
+  meddelande = servare === du ? "Din serve – tryck MELLANSLAG" : "";
+}
+
+function nyMatch() {
+  poang = { du: 0, datorn: 0 };
+  langstaDuell = 0;
+  servare = du;
+  startaServe();
+}
+
+function visaText(text, x, y, farg) {
+  texter.push({ text, x, y, farg, tid: 0.8 });
+}
+
+// =====================================================================
+//  DATORNS HJÄRNA
+// =====================================================================
+
+// Var kommer bollen att vara när den sjunker ner till höjden "hojd"?
+function forutsag(hojd) {
+  const b = { x: boll.x, y: boll.y, vx: boll.vx, vy: boll.vy };
+  for (let i = 0; i < 240 * 6; i++) {
+    steg(b, 1 / 240);
+    if ((b.vy > 0 && b.y >= hojd) || b.y >= GOLV) return b.x;
+  }
+  return b.x;
+}
+
+function datornTanker(dt) {
+  const p = datorn;
+  let mal = 690; // viloläge, mitt på sin planhalva
+
+  if (lage === "spel" && boll.iLuften && senastSlog !== p && !datornMissar) {
+    const landar = forutsag(p.y - 125);
+    if (landar > NAT_X - 20) mal = landar + 25; // ställ dig så att bollen hamnar framför racketen
+  }
+
+  if (lage === "serve" && servare === p) {
+    serveTimer -= dt;
+    if (serveTimer <= 0) serva(p);
+  }
+
+  const skillnad = mal - p.x;
+  const maxSteg = INST.datornFart * dt;
+  if (Math.abs(skillnad) > 3) p.x += Math.sign(skillnad) * Math.min(maxSteg, Math.abs(skillnad));
+
+  // slå när bollen är inom räckhåll
+  if (lage === "spel" && boll.iLuften && senastSlog !== p && !datornMissar &&
+      p.slagTimer <= 0 && iTraffzon(p)) {
+    let typ;
+    const hogBoll = boll.y < p.y - 165;
+    const naraNatet = p.x - NAT_X < 280;
+    if (hogBoll && naraNatet && Math.random() < 0.5) typ = "smash";
+    else typ = Math.random() < 0.3 ? "dropp" : "lyra";
+    svinga(p, typ);
+  }
+}
+
+// =====================================================================
+//  UPPDATERA ALLT, VARJE BILDRUTA
+// =====================================================================
+function uppdatera(dt) {
+  if (lage !== "slut") {
+    let riktning = 0;
+    if (tangenter["ArrowLeft"]) riktning -= 1;
+    if (tangenter["ArrowRight"]) riktning += 1;
+    du.x += riktning * INST.spelarFart * dt;
+  }
+
+  datornTanker(dt);
+  fysikSpelare(du, dt);
+  fysikSpelare(datorn, dt);
+
+  if (lage === "serve") {
+    // servaren håller i bollen
+    boll.x = servare.x + servare.riktning * 30;
+    boll.y = servare.y - 72;
+    boll.iLuften = false;
+  }
+
+  if (lage === "spel") {
+    kollaTraff(du);
+    kollaTraff(datorn);
+    uppdateraBoll(dt);
+  }
+
+  if (lage === "paus") {
+    pausTid -= dt;
+    if (pausTid <= 0) startaServe();
+  }
+
+  for (let i = texter.length - 1; i >= 0; i--) {
+    texter[i].tid -= dt;
+    texter[i].y -= 40 * dt;
+    if (texter[i].tid <= 0) texter.splice(i, 1);
+  }
+}
+
+// =====================================================================
+//  RITA ALLT
+// =====================================================================
+function ritaHall() {
+  // väggar
+  const vagg = ctx.createLinearGradient(0, 0, 0, GOLV);
+  vagg.addColorStop(0, "#22324a");
+  vagg.addColorStop(1, "#33496a");
+  ctx.fillStyle = vagg;
+  ctx.fillRect(0, 0, BREDD, GOLV);
+
+  // lampor i taket
+  for (let x = 120; x < BREDD; x += 240) {
+    const ljus = ctx.createRadialGradient(x, 0, 0, x, 0, 160);
+    ljus.addColorStop(0, "rgba(255,250,220,0.35)");
+    ljus.addColorStop(1, "rgba(255,250,220,0)");
+    ctx.fillStyle = ljus;
+    ctx.fillRect(x - 160, 0, 320, 160);
+    ctx.fillStyle = "#fffbe6";
+    ctx.fillRect(x - 30, 0, 60, 5);
+  }
+
+  // golv
+  ctx.fillStyle = "#2e7d5b";
+  ctx.fillRect(0, GOLV, BREDD, HOJD - GOLV);
+  ctx.fillStyle = "#1f5e43";
+  ctx.fillRect(0, GOLV + 18, BREDD, HOJD - GOLV);
+
+  // linjer på planen
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(VANSTER_LINJE, GOLV, HOGER_LINJE - VANSTER_LINJE, 3);
+  for (const x of [VANSTER_LINJE, NAT_X - 120, NAT_X + 120, HOGER_LINJE]) {
+    ctx.fillRect(x - 2, GOLV, 4, 12);
+  }
+}
+
+function ritaNat() {
+  // stolpe
+  ctx.fillStyle = "#d9d9d9";
+  ctx.fillRect(NAT_X - 3, NAT_TOPP - 4, 6, GOLV - NAT_TOPP + 4);
+  // nätet
+  ctx.strokeStyle = "rgba(255,255,255,0.55)";
+  ctx.lineWidth = 1;
+  for (let y = NAT_TOPP; y < NAT_TOPP + 70; y += 7) {
+    ctx.beginPath();
+    ctx.moveTo(NAT_X - 7, y);
+    ctx.lineTo(NAT_X + 7, y);
+    ctx.stroke();
+  }
+  ctx.strokeRect(NAT_X - 7, NAT_TOPP, 14, 70);
+  // vitt band överst
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(NAT_X - 8, NAT_TOPP - 3, 16, 5);
+}
+
+function ritaSpelare(p) {
+  const d = p.riktning;
+
+  // skugga
+  ctx.fillStyle = "rgba(0,0,0,0.25)";
+  ctx.beginPath();
+  ctx.ellipse(p.x, GOLV + 4, 26, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.lineCap = "round";
+
+  // ben
+  ctx.strokeStyle = "#2b2b3a";
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.moveTo(-4, -45); ctx.lineTo(-12, 0);
+  ctx.moveTo(4, -45);  ctx.lineTo(12, 0);
+  ctx.stroke();
+
+  // kropp (t-shirt)
+  ctx.strokeStyle = p.farg;
+  ctx.lineWidth = 22;
+  ctx.beginPath();
+  ctx.moveTo(0, -50); ctx.lineTo(0, -85);
+  ctx.stroke();
+
+  // huvud
+  ctx.fillStyle = "#f2c9a0";
+  ctx.beginPath();
+  ctx.arc(0, -108, 13, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#3b2a20";
+  ctx.beginPath();
+  ctx.arc(-d * 2, -113, 12, Math.PI, Math.PI * 2);
+  ctx.fill();
+
+  // arm och racket – vinkeln ändras när man slår
+  let vinkel = -115;
+  if (p.slagTimer > 0) {
+    const framsteg = 1 - p.slagTimer / INST.slagTid;
+    vinkel = -160 + framsteg * 190;
+  }
+  const a = vinkel * Math.PI / 180;
+  const ux = Math.cos(a) * d, uy = Math.sin(a);
+  const axel = { x: d * 12, y: -84 };
+  const hand = { x: axel.x + ux * 30, y: axel.y + uy * 30 };
+  const huvud = { x: axel.x + ux * 72, y: axel.y + uy * 72 };
+
+  ctx.strokeStyle = "#f2c9a0";
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.moveTo(axel.x, axel.y); ctx.lineTo(hand.x, hand.y);
+  ctx.stroke();
+
+  ctx.strokeStyle = "#cfd8dc";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(hand.x, hand.y);
+  ctx.lineTo(axel.x + ux * 58, axel.y + uy * 58);
+  ctx.stroke();
+
+  ctx.save();
+  ctx.translate(huvud.x, huvud.y);
+  ctx.rotate(Math.atan2(uy, ux));
+  ctx.strokeStyle = "#e53935";
+  ctx.lineWidth = 3;
+  ctx.fillStyle = "rgba(255,255,255,0.15)";
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 15, 11, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.restore();
+}
+
+function ritaBoll() {
+  // skugga på golvet
+  const hojd = GOLV - boll.y;
+  const storlek = Math.max(3, 10 - hojd / 40);
+  ctx.fillStyle = "rgba(0,0,0,0.25)";
+  ctx.beginPath();
+  ctx.ellipse(boll.x, GOLV + 3, storlek, storlek / 3, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // korken pekar alltid i flygriktningen
+  const vinkel = boll.iLuften ? Math.atan2(boll.vy, boll.vx) : Math.PI / 2;
+  ctx.save();
+  ctx.translate(boll.x, boll.y);
+  ctx.rotate(vinkel);
+
+  ctx.fillStyle = "#f7f7f7";
+  ctx.strokeStyle = "#b0bec5";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-2, -4);
+  ctx.lineTo(-19, -9);
+  ctx.lineTo(-19, 9);
+  ctx.lineTo(-2, 4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(2, 0, 5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#e53935";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-2, -4.5); ctx.lineTo(-2, 4.5);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function ritaPoang() {
+  ctx.textAlign = "center";
+  ctx.fillStyle = "rgba(0,0,0,0.35)";
+  ctx.fillRect(BREDD / 2 - 160, 14, 320, 54);
+
+  ctx.font = "bold 34px system-ui, sans-serif";
+  ctx.fillStyle = du.farg;
+  ctx.fillText(poang.du, BREDD / 2 - 60, 54);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText("–", BREDD / 2, 54);
+  ctx.fillStyle = datorn.farg;
+  ctx.fillText(poang.datorn, BREDD / 2 + 60, 54);
+
+  ctx.font = "15px system-ui, sans-serif";
+  ctx.fillStyle = du.farg;
+  ctx.fillText("DU", BREDD / 2 - 125, 47);
+  ctx.fillStyle = datorn.farg;
+  ctx.fillText("DATORN", BREDD / 2 + 128, 47);
+
+  ctx.fillStyle = "rgba(255,255,255,0.7)";
+  ctx.font = "14px system-ui, sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText("Bollduell: " + duellSlag + " slag", 16, 28);
+  ctx.fillText("Längsta: " + langstaDuell, 16, 48);
+}
+
+function ritaMeddelande() {
+  if (!meddelande && lage !== "slut") return;
+  ctx.textAlign = "center";
+  ctx.font = "bold 30px system-ui, sans-serif";
+  ctx.fillStyle = "rgba(0,0,0,0.5)";
+  ctx.fillText(meddelande, BREDD / 2 + 2, 172);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(meddelande, BREDD / 2, 170);
+  if (lage === "slut") {
+    ctx.font = "20px system-ui, sans-serif";
+    ctx.fillText("Tryck ENTER för en ny match", BREDD / 2, 210);
+  }
+}
+
+function ritaTexter() {
+  ctx.textAlign = "center";
+  ctx.font = "bold 26px system-ui, sans-serif";
+  for (const t of texter) {
+    ctx.globalAlpha = Math.min(1, t.tid * 2);
+    ctx.fillStyle = t.farg;
+    ctx.fillText(t.text, t.x, t.y);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function rita() {
+  ritaHall();
+  ritaNat();
+  ritaSpelare(du);
+  ritaSpelare(datorn);
+  ritaBoll();
+  ritaPoang();
+  ritaTexter();
+  ritaMeddelande();
+}
+
+// =====================================================================
+//  STARTA SPELET
+// =====================================================================
+let forraTid = performance.now();
+function loop(nu) {
+  const dt = Math.min((nu - forraTid) / 1000, 1 / 30);
+  forraTid = nu;
+  uppdatera(dt);
+  rita();
+  requestAnimationFrame(loop);
+}
+
+nyMatch();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
