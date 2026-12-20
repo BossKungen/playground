@@ -65,6 +65,12 @@
     padding: 10px 14px; border-radius: 6px; margin: 10px 0; font-style: italic;
   }
   .tips { opacity: 0.75; font-size: 15px; margin-top: 10px; }
+  h3 { margin: 22px 0 8px; font-size: 18px; }
+  .filer { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 10px 0; }
+  .fil { background: #262b44; border-radius: 10px; padding: 12px 14px; }
+  .fil b { display: block; margin-bottom: 4px; }
+  .fil span { font-size: 15px; opacity: 0.8; }
+  @media (max-width: 560px) { .filer { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -122,6 +128,36 @@
     <div class="exempel">"I Blitzen: lägg till en extra bomb som belöning om man förstör ett helt hus med en enda bomb."</div>
     <div class="exempel">"I badmintonspelet: gör så att datorn blir svårare för varje poäng den förlorar."</div>
     <p class="tips">Går något sönder gör det inget. GitHub sparar varje version, så man kan alltid gå tillbaka.</p>
+
+    <h3>Större saker: planera först</h3>
+    <p>Ska du bygga något större, som ett nytt spel eller en svår funktion? Bygg inte allt på en gång. Skriv två filer först:</p>
+    <div class="filer">
+      <div class="fil"><b>📋 SPEC.md: vad?</b><span>Hur ska det fungera när det är klart? Regler, styrning, poäng, utseende.</span></div>
+      <div class="fil"><b>🪜 PLAN.md: i vilken ordning?</b><span>Dela upp bygget i små steg. Varje steg ska gå att testa innan nästa börjar.</span></div>
+    </div>
+    <p>Claude kan hjälpa till med båda. Bygg sedan <b>ett steg i taget</b> och testa mellan varje steg.</p>
+    <div class="exempel">"Jag vill göra ett bilspel. Ställ frågor till mig så att vi kan skriva en SPEC.md tillsammans."</div>
+    <div class="exempel">"Läs SPEC.md och skriv en PLAN.md med små steg. Varje steg ska gå att testa."</div>
+    <div class="exempel">"Bygg steg 1 i PLAN.md."</div>
+    <p class="tips">Titta på <code>SPEC.md</code> för Lunar Lander och Blitzen på GitHub, så ser du hur en spec kan se ut.</p>
+  </section>
+
+  <section>
+    <h2>💻 Köra lokalt på datorn</h2>
+    <p>Vill du testa direkt på din dator i stället för att vänta på GitHub efter varje ändring? Gör så här en gång:</p>
+    <ol>
+      <li>Installera <a href="https://desktop.github.com" target="_blank" rel="noopener">GitHub Desktop</a> och logga in med ditt GitHub-konto.</li>
+      <li>Välj <i>File → Clone repository</i> och välj <b>BossKungen/playground</b>. Nu finns hela spelhallen i en mapp på datorn.</li>
+      <li>Installera <a href="https://code.visualstudio.com" target="_blank" rel="noopener">Visual Studio Code</a> och öppna mappen (<i>File → Open Folder</i>).</li>
+      <li>I VS Code: klicka på rutorna till vänster (<i>Extensions</i>), sök på <b>Live Server</b> och installera.</li>
+      <li>Högerklicka på <code>index.html</code> och välj <b>Open with Live Server</b>. Spelhallen öppnas i webbläsaren.</li>
+    </ol>
+    <p>Nu syns varje ändring direkt när du sparar en fil. Live Server behövs också för att kameran ska fungera lokalt.</p>
+    <h3>Skicka upp och hämta ner ändringar</h3>
+    <ul>
+      <li><b>Skicka upp</b> det du har gjort: i GitHub Desktop skriver du vad du har ändrat, trycker på <b>Commit to main</b> och sedan <b>Push origin</b>.</li>
+      <li><b>Hämta ner</b> det Claude har sparat på GitHub: tryck på <b>Fetch origin</b> och sedan <b>Pull origin</b>. Gör det alltid innan du börjar ändra själv!</li>
+    </ul>
   </section>
 
   <section>
