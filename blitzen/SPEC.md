@@ -40,9 +40,9 @@ Enkel grafik, 3 rutor brett, sett från sidan med nosen åt höger:
 - Ingen kamerastyrning i version 1.
 
 ## Bomberna
-- När bomben träffar ett hus förstör den **2–5 slumpade våningar** och tar sedan slut.
+- När bomben träffar ett hus **borrar den sig ner och tar bort en våning i taget** medan den faller, totalt **2–5 slumpade våningar**. Sedan tar den slut.
 - Om bomben inte träffar något tar den slut när den når marken.
-- Förstörda våningar försvinner med en liten explosion.
+- Varje våning försvinner med en liten explosion och en smäll.
 
 ## Landning och nivåer
 - När **alla hus är borta** sjunker planet ner och **landar**. Då går man vidare till nästa nivå.

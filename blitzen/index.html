@@ -44,10 +44,11 @@
 
 // ---------- INSTÄLLNINGAR – ändra och se vad som händer! ----------
 const INST = {
-  planFart: 0.16,         // sekunder per ruta planet flyger (nivå 1)
+  planFart: 0.21,         // sekunder per ruta planet flyger (nivå 1)
   snabbarePerNiva: 0.9,   // 0.9 = 10 % snabbare för varje nivå
   snabbastFart: 0.05,     // snabbare än så här blir det aldrig
   bombFart: 0.05,         // sekunder per ruta bomben faller
+  bombFartIHus: 0.09,     // sekunder per våning när bomben borrar sig ner i ett hus
   minVaningar: 2,         // minsta antal våningar en bomb förstör
   maxVaningar: 5,         // största antal våningar en bomb förstör
   husHojdNiva1: 8,        // högsta huset på nivå 1 (i våningar)
@@ -235,7 +236,7 @@ function brus(tid, volym = 0.25) {
 const LJUD = {
   motor: () => ton(70 + (plan.x % 2) * 10, 0.05, "square", 0, 0.025),
   bomb: () => vissla((MARK - plan.y) * INST.bombFart),
-  small: () => { slutaVissla(); brus(0.3, 0.3); ton(110, 0.2, "sawtooth", 0, 0.08); },
+  small: () => { brus(0.12, 0.3); ton(90 + bomb.kraft * 20, 0.1, "sawtooth", 0, 0.07); },
   landat: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => ton(f, 0.12, "square", i * 0.09)),
   krasch: () => { slutaVissla(); brus(1.0, 0.35); ton(80, 0.6, "sawtooth", 0, 0.12); },
   gameover: () => [392, 330, 262, 196].forEach((f, i) => ton(f, 0.25, "square", 0.6 + i * 0.22)),
@@ -258,6 +259,18 @@ function planFartFor(n) {
   return Math.max(INST.snabbastFart, INST.planFart * Math.pow(INST.snabbarePerNiva, n - 1));
 }
 
+// Samma regler som den riktiga bomben, men för provpiloten
+function provBomb(h, b) {
+  if (h[b.x] > 0 && b.y >= MARK - h[b.x]) {
+    if (b.kraft === null) b.kraft = INST.minVaningar;
+    h[b.x]--;
+    b.kraft--;
+    if (b.kraft <= 0 || h[b.x] === 0) b.klar = true;
+  } else if (b.y >= MARK) {
+    b.klar = true;
+  }
+}
+
 // Provpiloten: går den här staden att klara?
 // Den bombar så fort den kan och räknar med att varje bomb bara tar minsta antal våningar.
 function provpilot(stad, n) {
@@ -266,15 +279,13 @@ function provpilot(stad, n) {
   const stegPlan = planFartFor(n), stegBomb = INST.bombFart;
   for (let varv = 0; varv < 20000; varv++) {
     // nästa händelse: planet eller bomben?
-    const nastaPlan = tid + stegPlan, nastaBomb = bomb ? bombTid + stegBomb : Infinity;
+    const nastaPlan = tid + stegPlan;
+    const nastaBomb = bomb ? bombTid + (bomb.kraft === null ? stegBomb : INST.bombFartIHus) : Infinity;
     if (nastaBomb <= nastaPlan) {
       bombTid = nastaBomb;
       bomb.y++;
-      if (bomb.y >= MARK) bomb = null;
-      else if (h[bomb.x] > 0 && bomb.y >= MARK - h[bomb.x]) {
-        h[bomb.x] = Math.max(0, h[bomb.x] - INST.minVaningar);
-        bomb = null;
-      }
+      provBomb(h, bomb);
+      if (bomb.klar) bomb = null;
       continue;
     }
     tid = nastaPlan;
@@ -286,9 +297,10 @@ function provpilot(stad, n) {
     if (h.every(v => v === 0)) return true;
     const mitt = px + 1;
     if (!bomb && mitt >= 0 && mitt < KOL && h[mitt] > 0) {
-      bomb = { x: mitt, y: py + 1 };
+      bomb = { x: mitt, y: py + 1, kraft: null, klar: false };
       bombTid = tid;
-      if (h[mitt] > 0 && bomb.y >= MARK - h[mitt]) { h[mitt] = Math.max(0, h[mitt] - INST.minVaningar); bomb = null; }
+      provBomb(h, bomb);
+      if (bomb.klar) bomb = null;
     }
   }
   return false;
@@ -366,27 +378,40 @@ function slappBomb() {
   if (lage !== "spel" || bomb) return;
   const mitt = plan.x + 1;
   if (mitt < 0 || mitt >= KOL) return;
-  bomb = { x: mitt, y: plan.y + 1 };
+  bomb = { x: mitt, y: plan.y + 1, kraft: null, poang: 0 };
   bombTimer = 0;
   LJUD.bomb();
   kollaBomb();
 }
 
+// Bomben borrar sig ner genom huset och tar bort en våning i taget,
+// tills kraften är slut eller den når marken.
 function kollaBomb() {
   if (!bomb) return;
   if (hus[bomb.x] > 0 && bomb.y >= husTopp(bomb.x)) {
-    const borta = Math.min(hus[bomb.x], slump(INST.minVaningar, INST.maxVaningar));
-    const plus = borta * INST.poangPerVaning * niva;
+    if (bomb.kraft === null) {
+      bomb.kraft = slump(INST.minVaningar, INST.maxVaningar);
+      slutaVissla();
+    }
+    const plus = INST.poangPerVaning * niva;
     poang += plus;
-    smallEffekt(bomb.x, husTopp(bomb.x), borta, husFarg[bomb.x]);
-    hus[bomb.x] -= borta;
-    texter.push({ text: "+" + plus, x: bomb.x * RUTA - 4, y: bomb.y * RUTA, tid: 0.8 });
+    bomb.poang += plus;
+    smallEffekt(bomb.x, husTopp(bomb.x), 1, husFarg[bomb.x]);
+    hus[bomb.x]--;
+    bomb.kraft--;
     LJUD.small();
-    bomb = null;
+    if (bomb.kraft <= 0 || hus[bomb.x] === 0) avslutaBomb();
   } else if (bomb.y >= MARK) {
-    slutaVissla();
-    bomb = null;
+    avslutaBomb();
   }
+}
+
+function avslutaBomb() {
+  slutaVissla();
+  if (bomb.poang > 0) {
+    texter.push({ text: "+" + bomb.poang, x: bomb.x * RUTA - 4, y: bomb.y * RUTA - 6, tid: 0.9 });
+  }
+  bomb = null;
 }
 
 function smallEffekt(kol, toppRad, vaningar, farg) {
@@ -474,8 +499,8 @@ function uppdatera(dt) {
   if (lage === "spel" || lage === "landar") {
     if (bomb) {
       bombTimer += dt;
-      while (bomb && bombTimer >= INST.bombFart) {
-        bombTimer -= INST.bombFart;
+      while (bomb && bombTimer >= (bomb.kraft === null ? INST.bombFart : INST.bombFartIHus)) {
+        bombTimer -= bomb.kraft === null ? INST.bombFart : INST.bombFartIHus;
         bomb.y++;
         kollaBomb();
       }
