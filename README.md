@@ -15,11 +15,14 @@ playground/
 ├── blitzen/
 │   ├── index.html      ← Blitzen
 │   └── SPEC.md         ← planen för spelet
-└── platforms/
-    ├── index.html      ← Platforms
-    ├── banor.js        ← banorna, ritade med tecken
-    ├── grafik/         ← bilder från Kenney (CC0)
-    ├── ljud/           ← ljud från Kenney (CC0)
+├── platforms/
+│   ├── index.html      ← Platforms
+│   ├── banor.js        ← banorna, ritade med tecken
+│   ├── grafik/         ← bilder från Kenney (CC0)
+│   ├── ljud/           ← ljud från Kenney (CC0)
+│   └── SPEC.md         ← planen för spelet
+└── skuggbadminton/
+    ├── index.html      ← Skuggbadminton
     └── SPEC.md         ← planen för spelet
 ```
 
@@ -113,3 +116,14 @@ Ett modernt plattformsspel med grafik från [Kenney](https://www.kenney.nl) (New
 - Kontrollpunkt mitt i varje bana, och tidsbonus vid målflaggan
 
 **Rita egna banor** i `platforms/banor.js`. Varje tecken är en ruta: `=` mark, `o` mynt, `E` fiende, `F` frysfiende, `K` kontrollpunkt, `|` mål, `@` start, `b` buske, `g` gräs, `m` svamp.
+
+---
+
+## 🏸 Skuggbadminton
+
+Ta en racket och ställ dig cirka 2 meter från kameran. AI:n (MediaPipe Pose från Google) hittar axlar, armbågar och handleder, och känner igen fyra slag: hög och låg forehand och backhand. Den räknar också ut ungefär hur hårt du slår. Se `skuggbadminton/SPEC.md`.
+
+- **Spela (30 s):** fjäderbollar flyger mot en ring, och du slår rätt slag genom ringen när bollen kommer
+- **Fritt läge:** slå vad du vill och se slagtyp och km/h
+- **Starta** genom att lyfta båda armarna
+- **Kalibrering:** knappen överst (eller tangenten K) visar AI:ns mätvärden och gränslinjerna för högt/lågt och forehand/backhand. Justera gränserna i `INST` högst upp i koden.

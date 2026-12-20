@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="../manifest.json">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Playground">
+<title>Skuggbadminton</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1420; }
+  body {
+    color: #fff;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-user-select: none; user-select: none;
+  }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .tillbaka {
+    position: fixed; top: 10px; left: 10px; z-index: 20;
+    color: #fff; text-decoration: none; font-size: 15px;
+    background: rgba(0, 0, 0, 0.45); padding: 8px 12px; border-radius: 20px;
+  }
+
+  /* ---------- rutor ovanpå spelet ---------- */
+  .ruta {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 10;
+    width: min(92vw, 560px); max-height: 92vh; overflow: auto;
+    background: rgba(13, 20, 32, 0.88); border: 2px solid rgba(255, 255, 255, 0.15);
+    border-radius: 20px; padding: 26px 28px; text-align: center;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  }
+  .ruta h1 {
+    margin: 0 0 6px; font-size: clamp(30px, 6vw, 44px); letter-spacing: 0.04em;
+    background: linear-gradient(90deg, #ffb627, #ff5d8f, #4fc3f7);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .ruta h2 { margin: 0 0 10px; font-size: 28px; }
+  .ruta p { margin: 8px 0; opacity: 0.85; line-height: 1.45; }
+  .varning { background: rgba(255, 182, 39, 0.15); border-radius: 10px; padding: 8px 12px; font-size: 15px; }
+  .val { display: flex; gap: 10px; justify-content: center; margin: 14px 0; flex-wrap: wrap; }
+  button {
+    font: 700 17px system-ui, sans-serif; cursor: pointer; border: none; border-radius: 12px;
+    padding: 12px 18px; color: #0d1420; background: #e8edf3;
+  }
+  button.vald { background: #ffb627; }
+  button.stor { background: linear-gradient(90deg, #ffb627, #ff5d8f); font-size: 20px; padding: 14px 24px; }
+  button.gron { background: #66bb6a; color: #fff; }
+  .doljd { display: none !important; }
+  .listor { display: flex; gap: 16px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
+  .lista { background: rgba(255, 255, 255, 0.06); border-radius: 12px; padding: 10px 16px; min-width: 190px; text-align: left; }
+  .lista h3 { margin: 0 0 6px; font-size: 16px; color: #ffb627; }
+  .lista ol { margin: 0; padding-left: 20px; font-size: 15px; }
+  .stat { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+  .stat div { background: rgba(255, 255, 255, 0.07); border-radius: 10px; padding: 8px; }
+  .stat b { display: block; font-size: 26px; color: #ffb627; }
+  #namnInput {
+    font: bold 26px system-ui, sans-serif; width: 4.5em; text-align: center; text-transform: uppercase;
+    border: 3px solid #ffb627; border-radius: 10px; padding: 6px; -webkit-user-select: text; user-select: text;
+  }
+  #kalibreraKnapp {
+    position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 20; font-size: 13px; padding: 7px 10px;
+    background: rgba(0, 0, 0, 0.45); color: #fff;
+  }
+  #avslutaKnapp { position: fixed; top: 10px; right: 10px; z-index: 20; background: rgba(0, 0, 0, 0.5); color: #fff; }
+</style>
+</head>
+<body>
+
+<a class="tillbaka" href="../index.html">← Alla spel</a>
+<canvas id="spel"></canvas>
+<video id="video" playsinline muted style="display:none"></video>
+<button id="kalibreraKnapp">Kalibrering</button>
+<button id="avslutaKnapp" class="doljd">Avsluta</button>
+
+<!-- startrutan -->
+<div class="ruta" id="startRuta">
+  <h1>SKUGGBADMINTON</h1>
+  <p>Ta en racket och ställ dig framför kameran. Slå rätt slag när fjäderbollen kommer!</p>
+  <p><b>Vilken hand håller du racketen i?</b></p>
+  <div class="val">
+    <button id="hogerKnapp" class="vald">Höger</button>
+    <button id="vansterKnapp">Vänster</button>
+  </div>
+  <p class="varning">⚠️ Stå cirka 2 meter från kameran och se till att det är fritt runt dig.</p>
+  <div class="val"><button id="kameraKnapp" class="stor">Starta kameran</button></div>
+  <p id="startStatus"></p>
+</div>
+
+<!-- menyn när kameran är igång -->
+<div class="ruta doljd" id="menyRuta">
+  <h2>Lyft båda armarna för att starta! 🙌</h2>
+  <p id="menyStatus">Ställ dig så att överkroppen syns.</p>
+  <div class="val">
+    <button id="spelaKnapp" class="stor">Spela (30 s)</button>
+    <button id="frittKnapp">Fritt läge</button>
+  </div>
+  <div class="listor" id="menyListor"></div>
+</div>
+
+<!-- resultat -->
+<div class="ruta doljd" id="resultatRuta">
+  <h2>Tiden är slut!</h2>
+  <div class="stat" id="statistik"></div>
+  <div id="namnDel" class="doljd">
+    <p><b>Nytt rekord!</b> Skriv ditt namn:</p>
+    <div class="val"><input id="namnInput" maxlength="3" autocomplete="off" autocorrect="off" autocapitalize="characters" placeholder="ABC"><button id="sparaKnapp" class="gron">Spara</button></div>
+  </div>
+  <div class="listor" id="resultatListor"></div>
+  <div class="val"><button id="igenKnapp" class="stor">Spela igen</button><button id="menyKnapp">Meny</button></div>
+</div>
+
+<script type="module">
+// =====================================================================
+//  SKUGGBADMINTON
+//  En AI-modell från Google (MediaPipe Pose) hittar axlar, armbågar och
+//  handleder i kamerabilden. Vi använder dem för att känna igen slagen.
+//  Se SPEC.md för hur spelet ska fungera.
+// =====================================================================
+import { FilesetResolver, PoseLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/vision_bundle.mjs";
+
+// ---------- INSTÄLLNINGAR – ändra och kalibrera! ----------
+// Avstånd mäts i "axelbredder", så att det fungerar oavsett hur långt från kameran man står.
+const INST = {
+  speltid: 30,            // sekunder per omgång
+  poangTraff: 100,
+  poangPerfekt: 50,       // bonus för perfekt timing
+  perfektTid: 0.15,       // så nära (sekunder) bollens ankomst räknas som perfekt
+  flygTidStart: 1.8,      // sekunder bollen flyger i början av omgången
+  flygTidSlut: 1.1,       // … och i slutet
+  pausMellan: 0.6,        // sekunder mellan bollarna
+
+  // slagigenkänning
+  startFart: 3,           // ett slag börjar när handleden rör sig snabbare än så (axelbredder per sekund)
+  slutFart: 1.8,          // … och slutar när den är långsammare än så
+  minToppFart: 6,         // långsammare slag än så räknas inte
+  hogLagGrans: 0.35,      // handleden ovanför axellinjen + så här mycket = högt slag, annars lågt
+  backhandGrans: 0.0,     // handleden förbi kroppens mittlinje (åt andra hållet) = backhand
+  ringRadie: 1.3,         // hur nära ringen racketen måste passera
+  racketLangd: 1.2,       // racketens huvud räknas ut genom att förlänga underarmen så här mycket
+
+  // hastighet
+  axelbreddMeter: 0.40,   // en axelbredd i verkligheten (meter)
+  racketFaktor: 2.2,      // racketens huvud rör sig så här mycket snabbare än handleden
+};
+
+const SLAG = {
+  "hog-forehand":  { namn: "HÖG FOREHAND",  farg: "#ffb627" },
+  "hog-backhand":  { namn: "HÖG BACKHAND",  farg: "#ff5d8f" },
+  "lag-forehand":  { namn: "LÅG FOREHAND",  farg: "#4fc3f7" },
+  "lag-backhand":  { namn: "LÅG BACKHAND",  farg: "#8fe493" },
+};
+const SLAG_TYPER = Object.keys(SLAG);
+
+// ---------- SKÄRMEN ----------
+const canvas = document.getElementById("spel");
+const ctx = canvas.getContext("2d");
+let B = 1280, H = 720;
+function anpassaStorlek() {
+  const portratt = innerHeight > innerWidth;
+  B = portratt ? 720 : 1280;
+  H = portratt ? 1280 : 720;
+  canvas.width = B;
+  canvas.height = H;
+}
+addEventListener("resize", anpassaStorlek);
+anpassaStorlek();
+
+const $ = (id) => document.getElementById(id);
+function visa(id) { for (const r of ["startRuta", "menyRuta", "resultatRuta"]) $(r).classList.toggle("doljd", r !== id); }
+
+// ---------- LJUD (från Platforms) ----------
+const LJUD = {};
+for (const [namn, fil] of Object.entries({ traff: "coin", perfekt: "gem", miss: "hurt", fel: "bump", slut: "select", start: "jump-high" })) {
+  LJUD[namn] = new Audio("../platforms/ljud/" + fil + ".mp3");
+}
+function spela(namn, volym = 0.6) {
+  try { const l = LJUD[namn].cloneNode(); l.volume = volym; l.play().catch(() => {}); } catch (e) {}
+}
+
+// ---------- KAMERAN OCH AI:N ----------
+const video = $("video");
+let posAI = null;
+let hand = "hoger";
+let senasteVideoTid = -1;
+
+$("hogerKnapp").onclick = () => { hand = "hoger"; $("hogerKnapp").classList.add("vald"); $("vansterKnapp").classList.remove("vald"); };
+$("vansterKnapp").onclick = () => { hand = "vanster"; $("vansterKnapp").classList.add("vald"); $("hogerKnapp").classList.remove("vald"); };
+
+$("kameraKnapp").onclick = async () => {
+  $("kameraKnapp").disabled = true;
+  try {
+    $("startStatus").textContent = "Startar kameran …";
+    video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: 1280, height: 720 }, audio: false });
+    await video.play();
+    $("startStatus").textContent = "Laddar AI-modellen …";
+    const filer = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/wasm");
+    const modell = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+    const val = (delegate) => ({ baseOptions: { modelAssetPath: modell, delegate }, runningMode: "VIDEO", numPoses: 1 });
+    try { posAI = await PoseLandmarker.createFromOptions(filer, val("GPU")); }
+    catch (e) { posAI = await PoseLandmarker.createFromOptions(filer, val("CPU")); }
+    visaMeny();
+  } catch (e) {
+    $("startStatus").textContent = "Fel: " + e.message;
+    $("kameraKnapp").disabled = false;
+  }
+};
+
+// ---------- KROPPEN ----------
+// Punkter i MediaPipe Pose: 0 = näsa, 11/12 = axlar, 13/14 = armbågar, 15/16 = handleder (vänster/höger)
+let kropp = null;        // senaste kroppen i skärmkoordinater
+let axelRef = 120;       // axelbredden i pixlar när man står still (för att jämföra hastigheter)
+let jamnHand = null;     // utjämnad handledsposition
+
+// Räknar om en punkt från kamerabilden till skärmen (spegelvänd och beskuren som "cover")
+function tillSkarm(p) {
+  const vb = video.videoWidth || 1280, vh = video.videoHeight || 720;
+  const skala = Math.max(B / vb, H / vh);
+  const x = (1 - p.x) * vb * skala - (vb * skala - B) / 2;
+  const y = p.y * vh * skala - (vh * skala - H) / 2;
+  return { x, y, syns: p.visibility === undefined ? 1 : p.visibility };
+}
+
+function lasKropp(punkter, tid) {
+  const P = punkter.map(tillSkarm);
+  const r = hand === "hoger" ? { axel: 12, armbage: 14, handled: 16 } : { axel: 11, armbage: 13, handled: 15 };
+  const vAxel = P[11], hAxel = P[12];
+  const axelBredd = Math.hypot(vAxel.x - hAxel.x, vAxel.y - hAxel.y);
+  const mitt = { x: (vAxel.x + hAxel.x) / 2, y: (vAxel.y + hAxel.y) / 2 };
+  const handled = P[r.handled], armbage = P[r.armbage];
+  // racketsidan: åt vilket håll på skärmen racketarmens axel sitter
+  const sida = Math.sign(P[r.axel].x - mitt.x) || (hand === "hoger" ? 1 : -1);
+  const racket = {
+    x: handled.x + (handled.x - armbage.x) * INST.racketLangd,
+    y: handled.y + (handled.y - armbage.y) * INST.racketLangd,
+  };
+  return { P, mitt, axelBredd, sida, handled, armbage, racket, tid,
+           syns: vAxel.syns > 0.5 && hAxel.syns > 0.5 && handled.syns > 0.3 };
+}
+
+// ---------- SLAGIGENKÄNNING ----------
+let sving = null;          // pågående sving
+let spar = [];             // racketens bana (för ljusspåret)
+let senasteSlag = null;    // det senast avslutade slaget
+let fartNu = 0;            // handledens fart i axelbredder per sekund
+
+function uppdateraSlag(k) {
+  if (!jamnHand) jamnHand = { x: k.handled.x, y: k.handled.y, tid: k.tid };
+  const ny = { x: jamnHand.x * 0.4 + k.handled.x * 0.6, y: jamnHand.y * 0.4 + k.handled.y * 0.6, tid: k.tid };
+  const dt = Math.max(0.001, (ny.tid - jamnHand.tid) / 1000);
+  const fart = Math.hypot(ny.x - jamnHand.x, ny.y - jamnHand.y) / dt / axelRef;
+  fartNu = fartNu * 0.3 + fart * 0.7;
+  jamnHand = ny;
+
+  // axelbredden mäts när man står ganska still (vid sving vrider man kroppen)
+  if (fartNu < 1.5 && k.axelBredd > 20) axelRef = axelRef * 0.95 + k.axelBredd * 0.05;
+
+  spar.push({ x: k.racket.x, y: k.racket.y, tid: k.tid });
+  while (spar.length && k.tid - spar[0].tid > 700) spar.shift();
+
+  if (!sving && fartNu > INST.startFart) {
+    sving = { start: k.tid, toppFart: 0, topp: null, bana: [], bilder: [] };
+  }
+  if (sving) {
+    sving.bana.push({ x: k.racket.x, y: k.racket.y });
+    sving.bilder.push({ fart: fartNu, handledX: k.handled.x, handledY: k.handled.y, mittX: k.mitt.x, mittY: k.mitt.y, sida: k.sida, tid: k.tid });
+    if (fartNu > sving.toppFart) sving.toppFart = fartNu;
+    if (fartNu < INST.slutFart || k.tid - sving.start > 900) {
+      const s = sving;
+      sving = null;
+      if (s.toppFart >= INST.minToppFart) slagKlart(s);
+    }
+  }
+}
+
+function klassificera(t) {
+  const iSidled = (t.handledX - t.mittX) * t.sida / axelRef;   // + = racketsidan, − = andra sidan
+  const hojd = (t.handledY - t.mittY) / axelRef;                // − = ovanför axlarna
+  const forehand = iSidled > INST.backhandGrans;
+  const hog = hojd < INST.hogLagGrans;
+  return { typ: (hog ? "hog" : "lag") + "-" + (forehand ? "forehand" : "backhand"), iSidled, hojd };
+}
+
+function kmh(toppFart) {
+  return Math.round(toppFart * INST.axelbreddMeter * INST.racketFaktor * 3.6);
+}
+
+function slagKlart(s) {
+  // medelvärdet av de snabbaste bilderna i svingen = där träffen sker
+  const snabba = s.bilder.filter(b => b.fart >= s.toppFart * 0.7);
+  const medel = (falt) => snabba.reduce((summa, b) => summa + b[falt], 0) / snabba.length;
+  s.topp = { handledX: medel("handledX"), handledY: medel("handledY"), mittX: medel("mittX"), mittY: medel("mittY"),
+             sida: snabba[0].sida, tid: medel("tid") };
+  const k = klassificera(s.topp);
+  senasteSlag = { ...k, kmh: kmh(s.toppFart), tid: s.topp.tid, bana: s.bana, visas: 1.6, toppFart: s.toppFart };
+  if (lage === "spel") bedomSlag(senasteSlag);
+  if (lage === "fritt") {
+    sparaFrittRekord(senasteSlag);
+    popup(SLAG[k.typ].namn + " – " + senasteSlag.kmh + " km/h", SLAG[k.typ].farg);
+  }
+}
+
+// ---------- SPELET ----------
+let lage = "start";   // "start", "meny", "nedrakning", "spel", "resultat", "fritt"
+let tidKvar = 0, nedrakning = 0;
+let boll = null, nastaBoll = 0, forraTyp = null;
+let poang = 0, traffar = 0, bollar = 0, hardast = 0;
+let popupar = [];
+let armarUppe = 0;
+
+function visaMeny() {
+  lage = "meny";
+  $("avslutaKnapp").classList.add("doljd");
+  visa("menyRuta");
+  ritaListor($("menyListor"));
+}
+
+function startaNedrakning() {
+  visa(null);
+  lage = "nedrakning";
+  nedrakning = 3;
+  $("avslutaKnapp").classList.remove("doljd");
+  spela("start", 0.5);
+}
+
+function startaSpel() {
+  lage = "spel";
+  tidKvar = INST.speltid;
+  poang = 0; traffar = 0; bollar = 0; hardast = 0;
+  boll = null; nastaBoll = 0.3;
+}
+
+function startaFritt() {
+  visa(null);
+  lage = "fritt";
+  $("avslutaKnapp").classList.remove("doljd");
+}
+
+function nyBoll() {
+  let typ;
+  do { typ = SLAG_TYPER[Math.floor(Math.random() * 4)]; } while (typ === forraTyp);
+  forraTyp = typ;
+  const k = kropp || { mitt: { x: B / 2, y: H * 0.45 }, sida: hand === "hoger" ? 1 : -1 };
+  const forehand = typ.endsWith("forehand"), hog = typ.startsWith("hog");
+  const mal = {
+    x: k.mitt.x + k.sida * axelRef * (forehand ? 1.4 : -1.2),
+    y: k.mitt.y + axelRef * (hog ? -0.9 : 1.5),
+  };
+  mal.x = Math.max(80, Math.min(B - 80, mal.x));
+  mal.y = Math.max(110, Math.min(H - 60, mal.y));
+  const andel = 1 - tidKvar / INST.speltid;
+  const flygTid = INST.flygTidStart + (INST.flygTidSlut - INST.flygTidStart) * andel;
+  boll = { typ, mal, fran: { x: B / 2, y: H * 0.18 }, start: performance.now(), flygTid, status: "flyger", t: 0 };
+  bollar++;
+}
+
+function bedomSlag(slag) {
+  if (!boll || boll.status !== "flyger") return;
+  const ankomst = boll.start + boll.flygTid * 1000;
+  const iTid = slag.tid > ankomst - 450 && slag.tid < ankomst + 400;
+  if (!iTid) return;
+  // passerade racketen nära ringen?
+  let narmast = Infinity;
+  for (const p of slag.bana) narmast = Math.min(narmast, Math.hypot(p.x - boll.mal.x, p.y - boll.mal.y));
+  const nara = narmast < INST.ringRadie * axelRef;
+  if (slag.typ === boll.typ && nara) {
+    const perfekt = Math.abs(slag.tid - ankomst) / 1000 < INST.perfektTid;
+    const plus = INST.poangTraff + slag.kmh + (perfekt ? INST.poangPerfekt : 0);
+    poang += plus;
+    traffar++;
+    hardast = Math.max(hardast, slag.kmh);
+    boll.status = "traff";
+    boll.slut = performance.now();
+    popup((perfekt ? "PERFEKT! " : "TRÄFF! ") + slag.kmh + " km/h  +" + plus, perfekt ? "#ffe14d" : "#8fe493");
+    spela(perfekt ? "perfekt" : "traff");
+  } else {
+    boll.status = "fel";
+    boll.slut = performance.now();
+    const varDet = SLAG[slag.typ].namn.toLowerCase();
+    popup(slag.typ !== boll.typ ? "FEL SLAG – det var " + varDet : "FÖR LÅNGT FRÅN RINGEN", "#ff6b6b");
+    spela("fel", 0.5);
+  }
+}
+
+function popup(text, farg) { popupar.push({ text, farg, tid: 1.6 }); }
+
+function avslutaSpel() {
+  lage = "resultat";
+  boll = null;
+  spela("slut");
+  $("avslutaKnapp").classList.add("doljd");
+  const procent = bollar ? Math.round((traffar / bollar) * 100) : 0;
+  $("statistik").innerHTML =
+    `<div><b>${poang}</b>poäng</div><div><b>${traffar} / ${bollar}</b>träffar</div>` +
+    `<div><b>${procent} %</b>träffprocent</div><div><b>${hardast} km/h</b>hårdaste slag</div>`;
+  $("namnDel").classList.toggle("doljd", !(platsPa("skuggTopp", poang, "poang") || platsPa("skuggHardast", hardast, "kmh")));
+  $("namnInput").value = "";
+  ritaListor($("resultatListor"));
+  visa("resultatRuta");
+}
+
+// ---------- TOPPLISTOR ----------
+function hamta(nyckel) { try { return JSON.parse(localStorage.getItem(nyckel)) || []; } catch (e) { return []; } }
+function spara(nyckel, lista) { try { localStorage.setItem(nyckel, JSON.stringify(lista)); } catch (e) {} }
+function platsPa(nyckel, varde, falt) {
+  const l = hamta(nyckel);
+  return varde > 0 && (l.length < 5 || varde > l[l.length - 1][falt]);
+}
+function laggTill(nyckel, post, falt) {
+  const l = hamta(nyckel);
+  l.push(post);
+  l.sort((a, b) => b[falt] - a[falt]);
+  spara(nyckel, l.slice(0, 5));
+}
+function sparaFrittRekord(slag) {
+  const rekord = hamta("skuggFritt");
+  const r = Array.isArray(rekord) ? {} : rekord;
+  if (!r[slag.typ] || slag.kmh > r[slag.typ]) { r[slag.typ] = slag.kmh; spara("skuggFritt", r); }
+}
+function ritaListor(element) {
+  const topp = hamta("skuggTopp"), hard = hamta("skuggHardast");
+  const rad = (l, falt, enhet) => l.length ? l.map(p => `<li>${p.namn} – ${p[falt]}${enhet}</li>`).join("") : "<li>Inga rekord än</li>";
+  element.innerHTML =
+    `<div class="lista"><h3>🏆 Topp 5</h3><ol>${rad(topp, "poang", "")}</ol></div>` +
+    `<div class="lista"><h3>💥 Hårdaste slag</h3><ol>${rad(hard, "kmh", " km/h")}</ol></div>`;
+}
+
+$("sparaKnapp").onclick = () => {
+  const namn = $("namnInput").value.toUpperCase().replace(/[^A-ZÅÄÖ]/g, "").slice(0, 3);
+  if (!namn) return;
+  if (platsPa("skuggTopp", poang, "poang")) laggTill("skuggTopp", { namn, poang }, "poang");
+  if (platsPa("skuggHardast", hardast, "kmh")) laggTill("skuggHardast", { namn, kmh: hardast }, "kmh");
+  $("namnDel").classList.add("doljd");
+  ritaListor($("resultatListor"));
+};
+$("namnInput").addEventListener("keydown", (e) => { if (e.key === "Enter") $("sparaKnapp").onclick(); });
+$("spelaKnapp").onclick = startaNedrakning;
+$("frittKnapp").onclick = startaFritt;
+$("igenKnapp").onclick = startaNedrakning;
+$("menyKnapp").onclick = visaMeny;
+$("avslutaKnapp").onclick = visaMeny;
+let kalibrering = false;
+$("kalibreraKnapp").onclick = () => { kalibrering = !kalibrering; };
+addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === "k" || e.key === "K") kalibrering = !kalibrering;
+  if (e.key === "Escape" && (lage === "spel" || lage === "fritt" || lage === "nedrakning")) visaMeny();
+});
+
+// ---------- RITA ----------
+function text(t, x, y, storlek, farg = "#fff", just = "center") {
+  ctx.font = `800 ${storlek}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+  ctx.textAlign = just;
+  ctx.lineJoin = "round";
+  ctx.lineWidth = Math.max(4, storlek / 7);
+  ctx.strokeStyle = "rgba(0, 0, 0, 0.75)";
+  ctx.strokeText(t, x, y);
+  ctx.fillStyle = farg;
+  ctx.fillText(t, x, y);
+}
+
+function ritaVideo() {
+  if (!video.videoWidth) { ctx.fillStyle = "#0d1420"; ctx.fillRect(0, 0, B, H); return; }
+  const vb = video.videoWidth, vh = video.videoHeight;
+  const skala = Math.max(B / vb, H / vh);
+  ctx.save();
+  ctx.translate(B, 0);
+  ctx.scale(-1, 1);
+  ctx.drawImage(video, (B - vb * skala) / 2, (H - vh * skala) / 2, vb * skala, vh * skala);
+  ctx.restore();
+  ctx.fillStyle = "rgba(10, 18, 30, 0.35)";
+  ctx.fillRect(0, 0, B, H);
+}
+
+function ritaSkelett(k) {
+  const linjer = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24]];
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "rgba(79, 195, 247, 0.8)";
+  ctx.lineWidth = 6;
+  for (const [a, b] of linjer) {
+    if (k.P[a].syns < 0.3 || k.P[b].syns < 0.3) continue;
+    ctx.beginPath(); ctx.moveTo(k.P[a].x, k.P[a].y); ctx.lineTo(k.P[b].x, k.P[b].y); ctx.stroke();
+  }
+  // racketen (uppskattad)
+  ctx.strokeStyle = "rgba(255, 182, 39, 0.9)";
+  ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(k.handled.x, k.handled.y); ctx.lineTo(k.racket.x, k.racket.y); ctx.stroke();
+  ctx.fillStyle = "rgba(255, 182, 39, 0.35)";
+  ctx.beginPath(); ctx.arc(k.racket.x, k.racket.y, 18, 0, Math.PI * 2); ctx.fill();
+}
+
+function ritaSpar() {
+  if (spar.length < 2) return;
+  const nu = spar[spar.length - 1].tid;
+  ctx.lineCap = "round";
+  for (let i = 1; i < spar.length; i++) {
+    const alder = (nu - spar[i].tid) / 700;
+    ctx.strokeStyle = `rgba(255, 230, 120, ${Math.max(0, 0.9 - alder)})`;
+    ctx.lineWidth = 14 * (1 - alder) + 2;
+    ctx.beginPath(); ctx.moveTo(spar[i - 1].x, spar[i - 1].y); ctx.lineTo(spar[i].x, spar[i].y); ctx.stroke();
+  }
+}
+
+function ritaFjaderboll(x, y, skala, vinkel) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(vinkel);
+  ctx.scale(skala, skala);
+  ctx.fillStyle = "#f7f7f7";
+  ctx.strokeStyle = "#90a4ae";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-4, -10); ctx.lineTo(-48, -26); ctx.lineTo(-48, 26); ctx.lineTo(-4, 10); ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  for (const yy of [-14, 0, 14]) { ctx.beginPath(); ctx.moveTo(-6, yy * 0.5); ctx.lineTo(-46, yy * 1.6); ctx.stroke(); }
+  ctx.fillStyle = "#fff";
+  ctx.beginPath(); ctx.arc(4, 0, 13, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#e53935";
+  ctx.fillRect(-6, -11, 4, 22);
+  ctx.restore();
+}
+
+function ritaBoll(nu) {
+  if (!boll) return;
+  const info = SLAG[boll.typ];
+  const t = (nu - boll.start) / (boll.flygTid * 1000);
+
+  // ringen
+  const puls = 1 + Math.sin(nu / 120) * 0.06;
+  const r = INST.ringRadie * axelRef * 0.6 * puls;
+  if (boll.status === "flyger") {
+    ctx.strokeStyle = info.farg;
+    ctx.lineWidth = 8;
+    ctx.globalAlpha = 0.5 + Math.min(0.5, t * 0.5);
+    ctx.beginPath(); ctx.arc(boll.mal.x, boll.mal.y, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 1;
+    // nedräkningsbåge i ringen
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#fff";
+    ctx.beginPath(); ctx.arc(boll.mal.x, boll.mal.y, r + 12, -Math.PI / 2, -Math.PI / 2 + Math.min(1, t) * Math.PI * 2); ctx.stroke();
+    text(info.namn + "!", B / 2, 90, Math.min(64, B / 14), info.farg);
+  }
+
+  // bollen
+  if (boll.status === "flyger") {
+    const p = Math.min(t, 1.3);
+    const x = boll.fran.x + (boll.mal.x - boll.fran.x) * p;
+    const y = boll.fran.y + (boll.mal.y - boll.fran.y) * p - Math.sin(Math.min(p, 1) * Math.PI) * 60;
+    ritaFjaderboll(x, y, 0.25 + 0.75 * Math.min(p, 1.2), Math.atan2(boll.mal.y - boll.fran.y, boll.mal.x - boll.fran.x));
+  } else {
+    const s = (nu - boll.slut) / 1000;
+    if (boll.status === "traff") {
+      ritaFjaderboll(boll.mal.x + (B / 2 - boll.mal.x) * s * 1.5, boll.mal.y - s * 900, Math.max(0.1, 1 - s * 1.2), -Math.PI / 2);
+    } else {
+      ritaFjaderboll(boll.mal.x, boll.mal.y + s * s * 1400, 1, Math.PI / 2);
+    }
+  }
+}
+
+function ritaHud() {
+  if (lage === "spel") {
+    text(Math.ceil(tidKvar) + " s", B - 30, H - 30, 48, tidKvar < 5 ? "#ff6b6b" : "#fff", "right");
+    text(poang + " p", 30, H - 30, 48, "#ffe14d", "left");
+  }
+  if (lage === "fritt") {
+    text("FRITT LÄGE", B / 2, 70, 44, "#fff");
+    const rek = hamta("skuggFritt");
+    let y = H - 150;
+    for (const typ of SLAG_TYPER) {
+      text(SLAG[typ].namn + ": " + (rek[typ] ? rek[typ] + " km/h" : "–"), 30, y, 24, SLAG[typ].farg, "left");
+      y += 32;
+    }
+  }
+  if (lage === "nedrakning") text(String(Math.ceil(nedrakning)), B / 2, H / 2 + 60, 200, "#fff");
+
+  let y = H / 2 - 120;
+  for (const p of popupar) {
+    ctx.globalAlpha = Math.min(1, p.tid * 2);
+    text(p.text, B / 2, y, Math.min(46, B / 18), p.farg);
+    y -= 56;
+  }
+  ctx.globalAlpha = 1;
+
+  if (kropp && !kropp.syns && (lage === "spel" || lage === "fritt" || lage === "meny")) {
+    text("Jag ser dig inte – ställ dig så att axlarna och armarna syns", B / 2, H - 100, 26, "#ff6b6b");
+  }
+}
+
+function ritaKalibrering() {
+  if (!kalibrering) return;
+  const k = kropp;
+  ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
+  ctx.fillRect(10, 60, 430, 250);
+  const rader = [
+    "KALIBRERING  (tryck K för att dölja)",
+    "Fart nu: " + fartNu.toFixed(1) + " axelbredder/s",
+    "Axelbredd: " + Math.round(axelRef) + " px",
+  ];
+  if (senasteSlag) {
+    rader.push("Senaste slag: " + SLAG[senasteSlag.typ].namn);
+    rader.push("  toppfart: " + senasteSlag.toppFart.toFixed(1) + "  →  " + senasteSlag.kmh + " km/h");
+    rader.push("  i sidled: " + senasteSlag.iSidled.toFixed(2) + "  (backhand om < " + INST.backhandGrans + ")");
+    rader.push("  höjd: " + senasteSlag.hojd.toFixed(2) + "  (högt om < " + INST.hogLagGrans + ")");
+  }
+  if (k) rader.push("Synlig: " + (k.syns ? "ja" : "nej"));
+  ctx.font = "18px ui-monospace, Menlo, monospace";
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#9af7fd";
+  rader.forEach((r, i) => ctx.fillText(r, 22, 90 + i * 28));
+  if (k) {
+    // linjerna som skiljer högt/lågt och forehand/backhand
+    ctx.setLineDash([10, 8]);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.6)";
+    const yGrans = k.mitt.y + INST.hogLagGrans * axelRef;
+    ctx.beginPath(); ctx.moveTo(0, yGrans); ctx.lineTo(B, yGrans); ctx.stroke();
+    const xGrans = k.mitt.x + INST.backhandGrans * axelRef * k.sida;
+    ctx.beginPath(); ctx.moveTo(xGrans, 0); ctx.lineTo(xGrans, H); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
+// ---------- HUVUDLOOPEN ----------
+let forraTid = performance.now();
+function loop(nu) {
+  const dt = Math.min(0.1, (nu - forraTid) / 1000);
+  forraTid = nu;
+
+  // AI:n tittar på den senaste kamerabilden
+  if (posAI && video.readyState >= 2 && video.currentTime !== senasteVideoTid) {
+    senasteVideoTid = video.currentTime;
+    const svar = posAI.detectForVideo(video, nu);
+    if (svar.landmarks && svar.landmarks.length) {
+      kropp = lasKropp(svar.landmarks[0], nu);
+      if (kropp.syns) uppdateraSlag(kropp);
+    } else if (kropp) kropp.syns = false;
+  }
+
+  // starta genom att lyfta båda armarna
+  if (lage === "meny" && kropp && kropp.syns) {
+    const nasa = kropp.P[0];
+    const uppe = kropp.P[15].y < nasa.y && kropp.P[16].y < nasa.y && kropp.P[15].syns > 0.4 && kropp.P[16].syns > 0.4;
+    armarUppe = uppe ? armarUppe + dt : 0;
+    $("menyStatus").textContent = uppe ? "Håll kvar …" : "Jag ser dig! Lyft båda armarna över huvudet.";
+    if (armarUppe > 0.7) { armarUppe = 0; startaNedrakning(); }
+  } else if (lage === "meny") {
+    $("menyStatus").textContent = "Ställ dig så att överkroppen syns.";
+  }
+
+  if (lage === "nedrakning") {
+    nedrakning -= dt;
+    if (nedrakning <= 0) startaSpel();
+  }
+  if (lage === "spel") {
+    tidKvar -= dt;
+    if (tidKvar <= 0) avslutaSpel();
+    else {
+      if (!boll || boll.status !== "flyger") {
+        if (boll && (nu - boll.slut) / 1000 > INST.pausMellan) boll = null;
+        if (!boll) { nastaBoll -= dt; if (nastaBoll <= 0) { nyBoll(); nastaBoll = 0.2; } }
+      } else if ((nu - boll.start) / 1000 > boll.flygTid + 0.45) {
+        boll.status = "miss";
+        boll.slut = nu;
+        popup("MISS!", "#ff6b6b");
+        spela("miss", 0.4);
+      }
+    }
+  }
+  for (let i = popupar.length - 1; i >= 0; i--) { popupar[i].tid -= dt; if (popupar[i].tid <= 0) popupar.splice(i, 1); }
+
+  // rita
+  ritaVideo();
+  if (kropp && kropp.syns) { ritaSpar(); ritaSkelett(kropp); }
+  ritaBoll(nu);
+  ritaHud();
+  ritaKalibrering();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// för felsökning och tester i webbläsarens konsol
+window.skugga = {
+  INST, klassificera, kmh,
+  get lage() { return lage; }, get boll() { return boll; }, get poang() { return poang; },
+  get senasteSlag() { return senasteSlag; }, get axelRef() { return axelRef; },
+  testaMed(ai) { posAI = ai; visaMeny(); },
+};
+</script>
+</body>
+</html>
