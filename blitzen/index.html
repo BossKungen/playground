@@ -28,13 +28,31 @@
     color: #9af7fd; text-decoration: none; font-size: 15px; opacity: 0.75;
   }
   .tillbaka:hover { opacity: 1; }
+
+  /* ---------- mobil och surfplatta ---------- */
+  body.pek { touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
+  body.pek .bara-dator, body:not(.pek) .bara-mobil { display: none; }
+  #namnRuta { display: none; margin-top: 12px; gap: 8px; }
+  #namnRuta input {
+    font: bold 28px "Courier New", monospace; width: 4.5em; text-align: center; text-transform: uppercase;
+    background: #000; color: #fff; border: 2px solid #9af7fd; border-radius: 6px; padding: 6px;
+  }
+  #namnRuta button {
+    font: bold 20px "Courier New", monospace; padding: 8px 16px; cursor: pointer;
+    background: #44e239; color: #000; border: none; border-radius: 6px;
+  }
 </style>
 </head>
 <body>
 
 <a class="tillbaka" href="../index.html">← Alla spel</a>
 <canvas id="spel"></canvas>
-<div class="hjalp">MELLANSLAG = släpp en bomb</div>
+<div id="namnRuta">
+  <input id="namnInput" maxlength="3" autocomplete="off" autocorrect="off" autocapitalize="characters" placeholder="ABC">
+  <button id="namnSpara">Spara</button>
+</div>
+<div class="hjalp bara-dator">MELLANSLAG = släpp en bomb</div>
+<div class="hjalp bara-mobil">Tryck var som helst = släpp en bomb</div>
 
 <script>
 // =====================================================================
@@ -67,6 +85,10 @@ const canvas = document.getElementById("spel");
 canvas.width = KOL * RUTA + 2 * KANT;
 canvas.height = RAD * RUTA + 2 * KANT;
 const ctx = canvas.getContext("2d");
+
+// Mobil eller surfplatta? Då styr man med fingret i stället för tangentbordet.
+const PEKSKARM = matchMedia("(pointer: coarse)").matches;
+if (PEKSKARM) document.body.classList.add("pek");
 const SKARM_B = KOL * RUTA, SKARM_H = RAD * RUTA;
 
 // VIC-20:s färger
@@ -593,7 +615,7 @@ function ritaStart() {
     textMitt(rad, 96 + i * 9, VIC.vit);
   });
 
-  if (Math.floor(blink * 2) % 2 === 0) textMitt("TRYCK MELLANSLAG", 144, VIC.gron);
+  if (Math.floor(blink * 2) % 2 === 0) textMitt(PEKSKARM ? "TRYCK PÅ SKÄRMEN" : "TRYCK MELLANSLAG", 144, VIC.gron);
 }
 
 function ritaNamn() {
@@ -607,7 +629,7 @@ function ritaNamn() {
     else visa += (i === namn.length && Math.floor(blink * 3) % 2) ? " " : "_";
   }
   textMitt(visa, 102, VIC.vit, 2);
-  textMitt("ENTER = SPARA", 120, VIC.ljusgron);
+  textMitt(PEKSKARM ? "SKRIV NAMNET NEDANFÖR" : "ENTER = SPARA", 120, VIC.ljusgron);
 }
 
 function rita() {
@@ -646,6 +668,41 @@ function rita() {
   }
   if (lage === "namn") ritaNamn();
 }
+
+// ---------- PEKSKÄRM (mobil och surfplatta) ----------
+// Tryck var som helst = släpp en bomb.
+document.addEventListener("pointerdown", (e) => {
+  if (e.pointerType === "mouse" || e.target.closest("a, input, button")) return;
+  e.preventDefault();
+  startaLjud();
+  if (lage === "start") nyttSpel();
+  else if (lage === "spel") slappBomb();
+});
+
+// Highscore-namnet skrivs med mobilens tangentbord
+const namnRuta = document.getElementById("namnRuta");
+const namnInput = document.getElementById("namnInput");
+namnInput.addEventListener("input", () => {
+  namnInput.value = namnInput.value.toUpperCase().replace(/[^A-ZÅÄÖ]/g, "").slice(0, 3);
+  namn = namnInput.value;
+});
+namnInput.addEventListener("keydown", (e) => {
+  e.stopPropagation();
+  if (e.key === "Enter") sparaNamnet();
+});
+document.getElementById("namnSpara").addEventListener("click", sparaNamnet);
+function sparaNamnet() {
+  if (lage !== "namn" || namn.length === 0) return;
+  laggTillRekord();
+  visaStart();
+  LJUD.landat();
+  namnInput.blur();
+}
+setInterval(() => {
+  const visa = PEKSKARM && lage === "namn";
+  if (visa && namnRuta.style.display !== "flex") namnInput.value = "";
+  namnRuta.style.display = visa ? "flex" : "none";
+}, 100);
 
 // ---------- STARTA ----------
 visaStart();

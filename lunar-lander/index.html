@@ -29,6 +29,19 @@
   }
   .tillbaka:hover { opacity: 1; }
 
+  /* ---------- mobil och surfplatta ---------- */
+  body.pek { touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
+  body.pek .bara-dator, body:not(.pek) .bara-mobil { display: none; }
+  #namnRuta { display: none; margin-top: 12px; gap: 8px; }
+  #namnRuta input {
+    font: bold 28px "Courier New", monospace; width: 4.5em; text-align: center; text-transform: uppercase;
+    background: #000; color: #fff; border: 2px solid #9af7fd; border-radius: 6px; padding: 6px;
+  }
+  #namnRuta button {
+    font: bold 20px "Courier New", monospace; padding: 8px 16px; cursor: pointer;
+    background: #44e239; color: #000; border: none; border-radius: 6px;
+  }
+
   /* ---------- kameran ---------- */
   #kameraRuta {
     position: fixed; right: 16px; bottom: 16px;
@@ -37,6 +50,8 @@
   }
   #forhandsvisning { width: 240px; height: 180px; display: block; border-radius: 4px; background: #000; }
   #kameraStatus { margin-top: 6px; min-height: 16px; }
+  body.pek #kameraRuta { position: static; margin-top: 10px; padding: 6px; }
+  body.pek #forhandsvisning { width: 160px; height: 120px; margin: 0 auto; }
   #startaKamera {
     margin-top: 6px; padding: 8px 14px; font: inherit; font-size: 14px; cursor: pointer;
     background: #44e239; color: #000; border: none; border-radius: 4px;
@@ -47,8 +62,13 @@
 
 <a class="tillbaka" href="../index.html">← Alla spel</a>
 <canvas id="spel"></canvas>
-<div class="hjalp">← → styr &nbsp;·&nbsp; MELLANSLAG = störtdyk<br>
+<div id="namnRuta">
+  <input id="namnInput" maxlength="3" autocomplete="off" autocorrect="off" autocapitalize="characters" placeholder="ABC">
+  <button id="namnSpara">Spara</button>
+</div>
+<div class="hjalp bara-dator">← → styr &nbsp;·&nbsp; MELLANSLAG = störtdyk<br>
 KAMERA: flytta handen åt sidan = styr &nbsp;·&nbsp; knyt näven = störtdyk / starta</div>
+<div class="hjalp bara-mobil">Tryck till vänster / höger = styr &nbsp;·&nbsp; svep nedåt = störtdyk</div>
 
 <div id="kameraRuta">
   <canvas id="forhandsvisning" width="240" height="180"></canvas>
@@ -81,6 +101,10 @@ const canvas = document.getElementById("spel");
 canvas.width = KOL * RUTA + 2 * KANT;   // 200 pixlar
 canvas.height = RAD * RUTA + 2 * KANT;  // 208 pixlar
 const ctx = canvas.getContext("2d");
+
+// Mobil eller surfplatta? Då styr man med fingret i stället för tangentbordet.
+const PEKSKARM = matchMedia("(pointer: coarse)").matches;
+if (PEKSKARM) document.body.classList.add("pek");
 const SKARM_B = KOL * RUTA, SKARM_H = RAD * RUTA;
 
 // VIC-20:s färger
@@ -435,6 +459,23 @@ function laggTillRekord() {
   sparaTopp(topp.slice(0, 5));
 }
 
+// ---------- STYRNING ----------
+function flyttaSkepp(riktning) {
+  if (lage !== "spel" || dyker) return;
+  const nyX = skepp.x + riktning;
+  // går bara om det finns plats (inget berg i vägen)
+  let fritt = nyX >= 0 && nyX <= KOL - 3;
+  for (let k = nyX; fritt && k < nyX + 3; k++) if (skepp.y >= markTopp(k)) fritt = false;
+  if (fritt) skepp.x = nyX;
+}
+
+function storta() {
+  if (lage !== "spel" || dyker) return;
+  dyker = true;
+  fallTimer = 0;
+  LJUD.dyk();
+}
+
 // ---------- TANGENTBORDET ----------
 addEventListener("keydown", (e) => {
   if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(e.key)) e.preventDefault();
@@ -446,18 +487,9 @@ addEventListener("keydown", (e) => {
   }
 
   if (lage === "spel") {
-    if (!dyker && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
-      const nyX = skepp.x + (e.key === "ArrowLeft" ? -1 : 1);
-      // går bara om det finns plats (inget berg i vägen)
-      let fritt = nyX >= 0 && nyX <= KOL - 3;
-      for (let k = nyX; fritt && k < nyX + 3; k++) if (skepp.y >= markTopp(k)) fritt = false;
-      if (fritt) skepp.x = nyX;
-    }
-    if (e.key === " " && !dyker && !e.repeat) {
-      dyker = true;
-      fallTimer = 0;
-      LJUD.dyk();
-    }
+    if (e.key === "ArrowLeft") flyttaSkepp(-1);
+    if (e.key === "ArrowRight") flyttaSkepp(1);
+    if (e.key === " " && !e.repeat) storta();
     return;
   }
 
@@ -575,7 +607,7 @@ function ritaStart() {
     textMitt(rad, 108 + i * 9, VIC.vit);
   });
 
-  if (Math.floor(blink * 2) % 2 === 0) textMitt("TRYCK MELLANSLAG", 154, VIC.gron);
+  if (Math.floor(blink * 2) % 2 === 0) textMitt(PEKSKARM ? "TRYCK PÅ SKÄRMEN" : "TRYCK MELLANSLAG", 154, VIC.gron);
 }
 
 function ritaNamn() {
@@ -589,7 +621,7 @@ function ritaNamn() {
     else visa += (i === namn.length && Math.floor(blink * 3) % 2) ? " " : "_";
   }
   textMitt(visa, 102, VIC.vit, 2);
-  textMitt("ENTER = SPARA", 120, VIC.ljusgron);
+  textMitt(PEKSKARM ? "SKRIV NAMNET NEDANFÖR" : "ENTER = SPARA", 120, VIC.ljusgron);
 }
 
 function rita() {
@@ -628,6 +660,50 @@ function rita() {
 
   if (lage === "namn") ritaNamn();
 }
+
+// ---------- PEKSKÄRM (mobil och surfplatta) ----------
+// Tryck till vänster eller höger = flytta. Svep nedåt = störtdyk.
+let pekStart = null;
+document.addEventListener("pointerdown", (e) => {
+  if (e.pointerType === "mouse" || e.target.closest("a, input, button, #kameraRuta")) return;
+  pekStart = { x: e.clientX, y: e.clientY };
+  startaLjud();
+});
+document.addEventListener("pointerup", (e) => {
+  if (!pekStart) return;
+  const dx = e.clientX - pekStart.x, dy = e.clientY - pekStart.y;
+  pekStart = null;
+  if (lage === "start") { nyttSpel(); return; }
+  if (lage !== "spel") return;
+  if (dy > 40 && dy > Math.abs(dx)) { storta(); return; }
+  const ruta = canvas.getBoundingClientRect();
+  flyttaSkepp(e.clientX < ruta.left + ruta.width / 2 ? -1 : 1);
+});
+
+// Highscore-namnet skrivs med mobilens tangentbord
+const namnRuta = document.getElementById("namnRuta");
+const namnInput = document.getElementById("namnInput");
+namnInput.addEventListener("input", () => {
+  namnInput.value = namnInput.value.toUpperCase().replace(/[^A-ZÅÄÖ]/g, "").slice(0, 3);
+  namn = namnInput.value;
+});
+namnInput.addEventListener("keydown", (e) => {
+  e.stopPropagation();
+  if (e.key === "Enter") sparaNamnet();
+});
+document.getElementById("namnSpara").addEventListener("click", sparaNamnet);
+function sparaNamnet() {
+  if (lage !== "namn" || namn.length === 0) return;
+  laggTillRekord();
+  visaStart();
+  LJUD.snyggt();
+  namnInput.blur();
+}
+setInterval(() => {
+  const visa = PEKSKARM && lage === "namn";
+  if (visa && namnRuta.style.display !== "flex") namnInput.value = "";
+  namnRuta.style.display = visa ? "flex" : "none";
+}, 100);
 
 // ---------- STARTA ----------
 visaStart();

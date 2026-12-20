@@ -39,6 +39,37 @@
     opacity: 0.75;
   }
   .tillbaka:hover { opacity: 1; }
+  /* ---------- mobil och surfplatta ---------- */
+  #pekKnappar, #vand { display: none; }
+  body.pek { touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
+  body.pek #pekKnappar { display: block; }
+  body.pek .hjalp { display: none; }
+  body.pek .tillbaka {
+    top: 8px; left: 8px; width: 38px; height: 38px; border-radius: 50%; z-index: 5;
+    background: rgba(0, 0, 0, 0.45); font-size: 0; display: flex; align-items: center; justify-content: center;
+  }
+  body.pek .tillbaka::before { content: "←"; font-size: 20px; }
+  body.pek canvas { width: min(100vw, calc(100vh * 16 / 9)); border-radius: 0; box-shadow: none; }
+  .grupp { position: fixed; bottom: 14px; display: flex; gap: 12px; align-items: flex-end; }
+  .grupp.vanster { left: 14px; }
+  .grupp.hoger { right: 14px; }
+  #pekKnappar button {
+    width: 64px; height: 64px; border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.55);
+    background: rgba(0, 0, 0, 0.35); color: #fff;
+    font: bold 15px system-ui, sans-serif;
+    touch-action: none; -webkit-user-select: none; user-select: none;
+  }
+  #pekKnappar button.stor { width: 84px; height: 84px; font-size: 20px; background: rgba(255, 182, 39, 0.45); }
+  #pekKnappar button.tryckt { background: rgba(255, 255, 255, 0.4); }
+  @media (orientation: portrait) {
+    body.pek #vand {
+      display: flex; position: fixed; inset: 0; z-index: 10;
+      flex-direction: column; align-items: center; justify-content: center;
+      background: #161d29; font-size: 28px; text-align: center; gap: 10px;
+    }
+    body.pek #vand small { font-size: 16px; opacity: 0.7; }
+  }
   kbd {
     background: #2b3648;
     border: 1px solid #44526a;
@@ -64,6 +95,19 @@
   håll <kbd>↓</kbd> + slå = <b>dropp</b>
 </div>
 
+<div id="pekKnappar">
+  <div class="grupp vanster">
+    <button data-hall="ArrowLeft">◀</button>
+    <button data-hall="ArrowRight">▶</button>
+  </div>
+  <div class="grupp hoger">
+    <button id="kDropp">DROPP</button>
+    <button id="kHoppa">HOPPA</button>
+    <button id="kSla" class="stor">SLÅ</button>
+  </div>
+</div>
+<div id="vand">Vänd mobilen 🔄<small>Badminton spelas liggande</small></div>
+
 <script>
 // =====================================================================
 //  INSTÄLLNINGAR – ändra siffrorna och se vad som händer!
@@ -78,6 +122,10 @@ const INST = {
   datornMissChans: 0.06,  // chansen att datorn missar (0.06 = 6 %)
   vinstPoang: 21,         // hur många poäng man spelar till
 };
+
+// Mobil eller surfplatta? Då visas knappar på skärmen.
+const PEKSKARM = matchMedia("(pointer: coarse)").matches;
+if (PEKSKARM) document.body.classList.add("pek");
 
 // =====================================================================
 //  PLANEN
@@ -334,7 +382,7 @@ function startaServe() {
   du.x = 200;
   datorn.x = 760;
   serveTimer = 1.0;
-  meddelande = servare === du ? "Din serve – tryck MELLANSLAG" : "";
+  meddelande = servare === du ? (PEKSKARM ? "Din serve – tryck SLÅ" : "Din serve – tryck MELLANSLAG") : "";
 }
 
 function nyMatch() {
@@ -641,7 +689,7 @@ function ritaMeddelande() {
   ctx.fillText(meddelande, BREDD / 2, 170);
   if (lage === "slut") {
     ctx.font = "20px system-ui, sans-serif";
-    ctx.fillText("Tryck ENTER för en ny match", BREDD / 2, 210);
+    ctx.fillText(PEKSKARM ? "Tryck på planen för en ny match" : "Tryck ENTER för en ny match", BREDD / 2, 210);
   }
 }
 
@@ -678,6 +726,36 @@ function loop(nu) {
   rita();
   requestAnimationFrame(loop);
 }
+
+// =====================================================================
+//  KNAPPAR PÅ SKÄRMEN (mobil och surfplatta)
+// =====================================================================
+// ◀ ▶ fungerar som att hålla nere piltangenterna
+for (const knapp of document.querySelectorAll("[data-hall]")) {
+  const tangent = knapp.dataset.hall;
+  const ner = (e) => { e.preventDefault(); tangenter[tangent] = true; knapp.classList.add("tryckt"); };
+  const upp = () => { tangenter[tangent] = false; knapp.classList.remove("tryckt"); };
+  knapp.addEventListener("pointerdown", ner);
+  knapp.addEventListener("pointerup", upp);
+  knapp.addEventListener("pointercancel", upp);
+  knapp.addEventListener("pointerleave", upp);
+}
+
+function tryckKnapp(id, gor) {
+  const knapp = document.getElementById(id);
+  knapp.addEventListener("pointerdown", (e) => { e.preventDefault(); knapp.classList.add("tryckt"); gor(); });
+  for (const h of ["pointerup", "pointercancel", "pointerleave"]) {
+    knapp.addEventListener(h, () => knapp.classList.remove("tryckt"));
+  }
+}
+tryckKnapp("kSla", () => nyTryckning(" "));
+tryckKnapp("kHoppa", () => nyTryckning("ArrowUp"));
+tryckKnapp("kDropp", () => {           // som att hålla nere ↓ och slå
+  tangenter["ArrowDown"] = true;
+  nyTryckning(" ");
+  tangenter["ArrowDown"] = false;
+});
+canvas.addEventListener("pointerdown", () => { if (lage === "slut") nyMatch(); });
 
 nyMatch();
 requestAnimationFrame(loop);
