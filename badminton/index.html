@@ -49,7 +49,12 @@
     background: rgba(0, 0, 0, 0.45); font-size: 0; display: flex; align-items: center; justify-content: center;
   }
   body.pek .tillbaka::before { content: "←"; font-size: 20px; }
-  body.pek canvas { width: min(100vw, calc(100vh * 16 / 9)); border-radius: 0; box-shadow: none; }
+  body.pek { height: 100%; min-height: 0; overflow: hidden; }
+  html:has(body.pek) { height: 100%; overflow: hidden; }
+  body.pek canvas {
+    width: min(100vw, calc(100svh * 16 / 9)); /* svh = den synliga höjden, utan adressfältet */
+    border-radius: 0; box-shadow: none;
+  }
   .grupp { position: fixed; bottom: 14px; display: flex; gap: 12px; align-items: flex-end; }
   .grupp.vanster { left: 14px; }
   .grupp.hoger { right: 14px; }
@@ -730,6 +735,18 @@ function loop(nu) {
 // =====================================================================
 //  KNAPPAR PÅ SKÄRMEN (mobil och surfplatta)
 // =====================================================================
+// Anpassa planen efter den synliga delen av skärmen (adressfält och verktygsrader räknas bort)
+function anpassaStorlek() {
+  if (!PEKSKARM) return;
+  const b = window.innerWidth, h = window.innerHeight;
+  const bredd = Math.min(b, h * BREDD / HOJD);
+  canvas.style.width = Math.floor(bredd) + "px";
+}
+addEventListener("resize", anpassaStorlek);
+addEventListener("orientationchange", () => setTimeout(anpassaStorlek, 300));
+if (window.visualViewport) visualViewport.addEventListener("resize", anpassaStorlek);
+anpassaStorlek();
+
 // ◀ ▶ fungerar som att hålla nere piltangenterna
 for (const knapp of document.querySelectorAll("[data-hall]")) {
   const tangent = knapp.dataset.hall;
