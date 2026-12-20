@@ -144,7 +144,10 @@ const INST = {
   hogLagGrans: 0.35,      // handleden ovanför axellinjen + så här mycket = högt slag, annars lågt
   backhandGrans: 0.0,     // armen pekar mot andra sidan (från racketaxeln räknat) mer än så här = backhand
   vantaEfterSving: 0.35,  // sekunder vi väntar på en snabbare sving (så att bakåtsvingen inte räknas)
-  ringRadie: 1.3,         // hur nära ringen racketen måste passera
+  ringRadie: 1.3,         // ringens storlek (i axelbredder)
+  traffMarginal: 1.3,     // racketen får vara så här mycket utanför ringen och ändå räknas (1 = precis på kanten)
+  traffFonster: 0.35,     // sekunder före och efter bollens ankomst då en träff räknas
+  minTraffFart: 2.5,      // racketen måste röra sig minst så här snabbt genom ringen (axelbredder per sekund)
   racketLangd: 1.2,       // racketens huvud räknas ut genom att förlänga underarmen så här mycket
 
   // racketfärgen (till exempel en neongrön duk på racketens huvud)
@@ -453,10 +456,9 @@ function slagKlart(s) {
              sida, tid: medel("tid"), arm };
   const k = klassificera(s.topp);
   senasteSlag = { ...k, kmh: kmh(s.toppFart), tid: s.topp.tid, bana: s.bana, handBana: s.handBana, visas: 1.6, toppFart: s.toppFart };
-  if (lage === "spel") bedomSlag(senasteSlag);
   if (lage === "fritt") {
     sparaFrittRekord(senasteSlag);
-    popup(SLAG[k.typ].namn + " – " + senasteSlag.kmh + " km/h", SLAG[k.typ].farg);
+    popup("SLAG – " + senasteSlag.kmh + " km/h", "#ffe14d");
   }
 }
 
@@ -514,33 +516,27 @@ function nyBoll() {
   bollar++;
 }
 
-function bedomSlag(slag) {
-  if (!boll || boll.status !== "flyger") return;
-  const ankomst = boll.start + boll.flygTid * 1000;
-  const iTid = slag.tid > ankomst - 450 && slag.tid < ankomst + 400;
-  if (!iTid) return;
-  // passerade racketen nära ringen?
-  let narmast = Infinity;
-  // racketen eller handleden räcker (handleden som reserv om racketen inte syntes)
-  for (const p of [...slag.bana, ...slag.handBana]) narmast = Math.min(narmast, Math.hypot(p.x - boll.mal.x, p.y - boll.mal.y));
-  const nara = narmast < INST.ringRadie * axelRef;
-  if (slag.typ === boll.typ && nara) {
-    const perfekt = Math.abs(slag.tid - ankomst) / 1000 < INST.perfektTid;
-    const plus = INST.poangTraff + slag.kmh + (perfekt ? INST.poangPerfekt : 0);
-    poang += plus;
-    traffar++;
-    hardast = Math.max(hardast, slag.kmh);
-    boll.status = "traff";
-    boll.slut = performance.now();
-    popup((perfekt ? "PERFEKT! " : "TRÄFF! ") + slag.kmh + " km/h  +" + plus, perfekt ? "#ffe14d" : "#8fe493");
-    spela(perfekt ? "perfekt" : "traff");
-  } else {
-    boll.status = "fel";
-    boll.slut = performance.now();
-    const varDet = SLAG[slag.typ].namn.toLowerCase();
-    popup(slag.typ !== boll.typ ? "FEL SLAG – det var " + varDet : "FÖR LÅNGT FRÅN RINGEN", "#ff6b6b");
-    spela("fel", 0.5);
-  }
+// Träff = racketen (eller handleden) går genom ringen när bollen kommer fram
+let fartHistorik = [];
+function kollaTraff(nu) {
+  if (!boll || boll.status !== "flyger" || !kropp || !kropp.syns) return;
+  const t = (nu - boll.start) / 1000;
+  if (Math.abs(t - boll.flygTid) > INST.traffFonster) return;
+  const radie = INST.ringRadie * axelRef * 0.6 * INST.traffMarginal;
+  const nara = [kropp.racket, kropp.handled].some(p => Math.hypot(p.x - boll.mal.x, p.y - boll.mal.y) < radie);
+  if (!nara || fartNu < INST.minTraffFart) return;
+  // hastigheten: den högsta farten den senaste kvartssekunden
+  const toppFart = Math.max(0, ...fartHistorik.filter(f => nu - f.tid < 250).map(f => f.fart));
+  const fart = kmh(toppFart);
+  const perfekt = Math.abs(t - boll.flygTid) < INST.perfektTid;
+  const plus = INST.poangTraff + fart + (perfekt ? INST.poangPerfekt : 0);
+  poang += plus;
+  traffar++;
+  hardast = Math.max(hardast, fart);
+  boll.status = "traff";
+  boll.slut = nu;
+  popup((perfekt ? "PERFEKT! " : "TRÄFF! ") + fart + " km/h  +" + plus, perfekt ? "#ffe14d" : "#8fe493");
+  spela(perfekt ? "perfekt" : "traff");
 }
 
 function popup(text, farg) { popupar.push({ text, farg, tid: 1.6 }); }
@@ -574,9 +570,8 @@ function laggTill(nyckel, post, falt) {
   spara(nyckel, l.slice(0, 5));
 }
 function sparaFrittRekord(slag) {
-  const rekord = hamta("skuggFritt");
-  const r = Array.isArray(rekord) ? {} : rekord;
-  if (!r[slag.typ] || slag.kmh > r[slag.typ]) { r[slag.typ] = slag.kmh; spara("skuggFritt", r); }
+  const basta = Number(localStorage.getItem("skuggFrittBasta")) || 0;
+  if (slag.kmh > basta) { try { localStorage.setItem("skuggFrittBasta", slag.kmh); } catch (e) {} popup("NYTT REKORD!", "#ff5d8f"); }
 }
 function ritaListor(element) {
   const topp = hamta("skuggTopp"), hard = hamta("skuggHardast");
@@ -694,6 +689,9 @@ function ritaBoll(nu) {
     ctx.lineWidth = 8;
     ctx.globalAlpha = 0.5 + Math.min(0.5, t * 0.5);
     ctx.beginPath(); ctx.arc(boll.mal.x, boll.mal.y, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = info.farg;
+    ctx.globalAlpha = 0.12;
+    ctx.beginPath(); ctx.arc(boll.mal.x, boll.mal.y, r * INST.traffMarginal, 0, Math.PI * 2); ctx.fill();
     ctx.globalAlpha = 1;
     // nedräkningsbåge i ringen
     ctx.lineWidth = 4;
@@ -725,12 +723,8 @@ function ritaHud() {
   }
   if (lage === "fritt") {
     text("FRITT LÄGE", B / 2, 110, 44, "#fff");
-    const rek = hamta("skuggFritt");
-    let y = H - 150;
-    for (const typ of SLAG_TYPER) {
-      text(SLAG[typ].namn + ": " + (rek[typ] ? rek[typ] + " km/h" : "–"), 30, y, 24, SLAG[typ].farg, "left");
-      y += 32;
-    }
+    const basta = Number(localStorage.getItem("skuggFrittBasta")) || 0;
+    text("Ditt hårdaste slag: " + (basta ? basta + " km/h" : "–"), 30, H - 40, 30, "#ffe14d", "left");
   }
   if (lage === "nedrakning") text(String(Math.ceil(nedrakning)), B / 2, H / 2 + 60, 200, "#fff");
 
@@ -832,7 +826,12 @@ function loop(nu) {
     const svar = posAI.detectForVideo(video, nu);
     if (svar.landmarks && svar.landmarks.length) {
       kropp = lasKropp(svar.landmarks[0], nu);
-      if (kropp.syns) uppdateraSlag(kropp);
+      if (kropp.syns) {
+        uppdateraSlag(kropp);
+        fartHistorik.push({ fart: fartNu, tid: nu });
+        while (fartHistorik.length && nu - fartHistorik[0].tid > 500) fartHistorik.shift();
+        if (lage === "spel") kollaTraff(nu);
+      }
     } else if (kropp) kropp.syns = false;
   }
 
@@ -858,8 +857,7 @@ function loop(nu) {
       if (!boll || boll.status !== "flyger") {
         if (boll && (nu - boll.slut) / 1000 > INST.pausMellan) boll = null;
         if (!boll) { nastaBoll -= dt; if (nastaBoll <= 0) { nyBoll(); nastaBoll = 0.2; } }
-      } else if ((nu - boll.start) / 1000 > boll.flygTid + 0.45 + INST.vantaEfterSving + 0.25) {
-        // (vi väntar lite extra, eftersom spelet väntar en stund efter varje sving innan slaget bedöms)
+      } else if ((nu - boll.start) / 1000 > boll.flygTid + INST.traffFonster) {
         boll.status = "miss";
         boll.slut = nu;
         popup("MISS!", "#ff6b6b");

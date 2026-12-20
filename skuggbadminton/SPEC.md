@@ -40,9 +40,9 @@ AI:n känner bara igen kroppen, inte racketen. Därför sätter man något i en 
 ## Spelläge: 30 sekunder
 1. Skärmen visar vilket slag som ska slås, till exempel **"HÖG BACKHAND!"**.
 2. En fjäderboll flyger mot dig, liten långt bort och större när den närmar sig, mot en **lysande ring** på rätt ställe.
-3. Svinga så att racketen går igenom ringen när bollen är där.
-4. **Träff:** bollen flyger tillbaka och det visas till exempel *"TRÄFF! Hög backhand – 92 km/h"*.
-5. **Miss eller fel slag:** bollen faller till golvet.
+3. Svinga så att racketen går igenom ringen när bollen är där. **Det räcker att racketen (eller handen) rör sig genom ringen i rätt ögonblick**, spelet kontrollerar inte vilket slag man gör. Ringens plats visar vilket slag som passar.
+4. **Träff:** bollen flyger tillbaka och det visas till exempel *"TRÄFF! 92 km/h +192"*.
+5. **Miss:** bollen faller till golvet.
 6. Bollarna kommer **lite tätare mot slutet** av de 30 sekunderna.
 
 ## Poäng
@@ -51,7 +51,7 @@ AI:n känner bara igen kroppen, inte racketen. Därför sätter man något i en 
 | Träff med rätt slag | 100 |
 | Bonus för hårt slag | + antal km/h |
 | Perfekt timing | + 50 |
-| Fel slag eller miss | 0 (ingen straff) |
+| Miss | 0 (ingen straff) |
 
 ## Efter omgången
 - Resultat: **antal träffar, träffprocent, hårdaste slag (km/h) och poäng**.
@@ -60,8 +60,7 @@ AI:n känner bara igen kroppen, inte racketen. Därför sätter man något i en 
 
 ## Fritt läge (träning)
 - Ingen klocka och inga bollar. Man slår vad man vill.
-- Spelet visar direkt vilket slag det var och hur hårt, till exempel *"LÅG FOREHAND – 64 km/h"*.
-- Rekord sparas för varje slagtyp.
+- Spelet visar hur hårt man slog, till exempel *"SLAG – 64 km/h"*, och sparar det hårdaste slaget.
 
 ## Repris
 - Efter varje slag visas **handledens bana som ett ljusspår** en kort stund.
@@ -88,6 +87,7 @@ Högst upp i koden, så att man kan ändra själv:
 
 ## Idéer till version 2 (inte nu)
 - Fler slag: smash, dropp och nätslag
+- **Känna igen slagtypen** (forehand/backhand, högt/lågt) och ge poäng för rätt slag. Det testades i version 1 men fungerade inte tillräckligt bra än.
 - **Teknikcoach** som ger tips, till exempel *"Höj armbågen!"*
 - Två spelare som turas om
 - **Träna din egen AI:** spela in egna slag så att spelet lär sig känna igen dem
