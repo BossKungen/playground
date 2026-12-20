@@ -123,7 +123,8 @@ Ett modernt plattformsspel med grafik från [Kenney](https://www.kenney.nl) (New
 
 Ta en racket och ställ dig cirka 2 meter från kameran. AI:n (MediaPipe Pose från Google) hittar axlar, armbågar och handleder, och känner igen fyra slag: hög och låg forehand och backhand. Den räknar också ut ungefär hur hårt du slår. Se `skuggbadminton/SPEC.md`.
 
-- **Spela (30 s):** fjäderbollar flyger mot en ring, och du slår rätt slag genom ringen när bollen kommer
+- **Spela mot datorn** på en badmintonplan, med dig själv i en liten bild uppe till höger. Datorn slår bollen mot en ring, och du för racketen genom ringen när bollen kommer
+- **30 sekunder:** så många träffar som möjligt. **Match till 11:** riktig bollduell, där en miss ger datorn poäng och datorn kan slå ut eller i nätet
 - **Fritt läge:** slå vad du vill och se slagtyp och km/h
 - **Starta** genom att lyfta båda armarna
 - **Kalibrering:** knappen överst (eller tangenten K) visar AI:ns mätvärden och gränslinjerna för högt/lågt och forehand/backhand. Justera gränserna i `INST` högst upp i koden.

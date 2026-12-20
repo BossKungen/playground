@@ -37,7 +37,16 @@ AI:n känner bara igen kroppen, inte racketen. Därför sätter man något i en 
 - En ruta påminner: *"Stå cirka 2 meter från kameran och se till att det är fritt runt dig."*
 - Man **lyfter båda armarna** för att starta, så att man inte behöver gå fram till datorn med racketen i handen.
 
-## Spelläge: 30 sekunder
+## Skärmen under spelet
+- En **badmintonplan i perspektiv**, som om du står på din egen planhalva. Nätet går tvärs över, och **datorn** (en animerad figur i röd tröja) står på andra sidan.
+- Datorn springer till bollen och **slår den mot dig** med en synlig racketsving.
+- **Din racket** syns som en halvgenomskinlig racket på banan och följer din riktiga racket.
+- **Du själv** syns i en **liten kamerabild uppe till höger**, med AI:ns skelett ovanpå.
+- När du träffar flyger bollen **tillbaka över nätet** till datorn.
+
+## Två sätt att spela (välj i menyn)
+
+### ⏱️ 30 sekunder
 1. Skärmen visar vilket slag som ska slås, till exempel **"HÖG BACKHAND!"**.
 2. En fjäderboll flyger mot dig, liten långt bort och större när den närmar sig, mot en **lysande ring** på rätt ställe.
 3. Svinga så att racketen går igenom ringen när bollen är där. **Det räcker att racketen (eller handen) rör sig genom ringen i rätt ögonblick**, spelet kontrollerar inte vilket slag man gör. Ringens plats visar vilket slag som passar.
@@ -45,7 +54,14 @@ AI:n känner bara igen kroppen, inte racketen. Därför sätter man något i en 
 5. **Miss:** bollen faller till golvet.
 6. Bollarna kommer **lite tätare mot slutet** av de 30 sekunderna.
 
-## Poäng
+### 🏆 Match till 11
+- Datorn servar och slår tillbaka varje gång du träffar, så det blir en riktig **bollduell**.
+- **Missar du** får datorn poäng.
+- Datorn kan **slå i nätet eller ut**, och då får du poäng. Det blir vanligare ju längre bollduellen pågår och ju hårdare du slår.
+- Bollen kommer **snabbare** för varje slag i bollduellen.
+- Först till **11** vinner. Efter matchen visas resultat, längsta bollduell, antal träffar och hårdaste slag.
+
+## Poäng (30 sekunder)
 | Vad | Poäng |
 |---|---|
 | Träff med rätt slag | 100 |

@@ -99,7 +99,11 @@
   <h2>Lyft båda armarna för att starta! 🙌</h2>
   <p id="menyStatus">Ställ dig så att överkroppen syns.</p>
   <div class="val">
-    <button id="spelaKnapp" class="stor">Spela (30 s)</button>
+    <button id="lageTid" class="vald">⏱️ 30 sekunder</button>
+    <button id="lageMatch">🏆 Match till 11</button>
+  </div>
+  <div class="val">
+    <button id="spelaKnapp" class="stor">Spela</button>
     <button id="frittKnapp">Fritt läge</button>
   </div>
   <div class="listor" id="menyListor"></div>
@@ -107,7 +111,7 @@
 
 <!-- resultat -->
 <div class="ruta doljd" id="resultatRuta">
-  <h2>Tiden är slut!</h2>
+  <h2 id="resultatRubrik">Tiden är slut!</h2>
   <div class="stat" id="statistik"></div>
   <div id="namnDel" class="doljd">
     <p><b>Nytt rekord!</b> Skriv ditt namn:</p>
@@ -136,6 +140,15 @@ const INST = {
   flygTidStart: 1.8,      // sekunder bollen flyger i början av omgången
   flygTidSlut: 1.1,       // … och i slutet
   pausMellan: 0.6,        // sekunder mellan bollarna
+
+  // matchen mot datorn
+  matchTill: 11,          // först till så här många poäng vinner
+  matchFlygStart: 1.8,    // sekunder bollen flyger i början av en bollduell
+  matchFlygMin: 0.95,     // snabbare än så blir det aldrig
+  snabbarePerSlag: 0.06,  // så mycket snabbare för varje slag i bollduellen
+  motFelBas: 0.05,        // chansen att datorn slår ut eller i nätet
+  motFelPerSlag: 0.012,   // … ökar för varje slag i bollduellen
+  motFelPerKmh: 0.0015,   // … och ju hårdare du slår
 
   // slagigenkänning
   startFart: 3,           // ett slag börjar när handleden rör sig snabbare än så (axelbredder per sekund)
@@ -469,6 +482,20 @@ let boll = null, nastaBoll = 0, forraTyp = null;
 let poang = 0, traffar = 0, bollar = 0, hardast = 0;
 let popupar = [];
 let armarUppe = 0;
+let spelForm = "tid";        // "tid" (30 sekunder) eller "match" (först till 11)
+let poangDu = 0, poangMot = 0, duell = 0, langstaDuell = 0;
+let retur = null;            // bollen på väg tillbaka till datorn
+let liggande = null;         // en boll som ligger kvar på golvet eller i nätet
+let pausTill = 0;
+const motstandare = { x: 0, malX: 0, sving: 0 };
+
+$("lageTid").onclick = () => valjForm("tid");
+$("lageMatch").onclick = () => valjForm("match");
+function valjForm(f) {
+  spelForm = f;
+  $("lageTid").classList.toggle("vald", f === "tid");
+  $("lageMatch").classList.toggle("vald", f === "match");
+}
 
 function visaMeny() {
   lage = "meny";
@@ -489,7 +516,10 @@ function startaSpel() {
   lage = "spel";
   tidKvar = INST.speltid;
   poang = 0; traffar = 0; bollar = 0; hardast = 0;
-  boll = null; nastaBoll = 0.3;
+  poangDu = 0; poangMot = 0; duell = 0; langstaDuell = 0;
+  boll = null; retur = null; liggande = null;
+  motstandare.x = motstandare.malX = 0;
+  pausTill = performance.now() + 400;
 }
 
 function startaFritt() {
@@ -510,9 +540,17 @@ function nyBoll() {
   };
   mal.x = Math.max(80, Math.min(B - 80, mal.x));
   mal.y = Math.max(110, Math.min(H - 60, mal.y));
-  const andel = 1 - tidKvar / INST.speltid;
-  const flygTid = INST.flygTidStart + (INST.flygTidSlut - INST.flygTidStart) * andel;
-  boll = { typ, mal, fran: { x: B / 2, y: H * 0.18 }, start: performance.now(), flygTid, status: "flyger", t: 0 };
+  let flygTid;
+  if (spelForm === "tid") {
+    const andel = 1 - tidKvar / INST.speltid;
+    flygTid = INST.flygTidStart + (INST.flygTidSlut - INST.flygTidStart) * andel;
+  } else {
+    flygTid = Math.max(INST.matchFlygMin, INST.matchFlygStart - duell * INST.snabbarePerSlag);
+  }
+  // datorn slår: bollen startar vid datorns racket
+  motstandare.sving = 1;
+  boll = { typ, mal, fran: motRacket(), start: performance.now(), flygTid, status: "flyger", t: 0 };
+  liggande = null;
   bollar++;
 }
 
@@ -530,19 +568,61 @@ function kollaTraff(nu) {
   const fart = kmh(toppFart);
   const perfekt = Math.abs(t - boll.flygTid) < INST.perfektTid;
   const plus = INST.poangTraff + fart + (perfekt ? INST.poangPerfekt : 0);
-  poang += plus;
   traffar++;
+  duell++;
+  langstaDuell = Math.max(langstaDuell, duell);
   hardast = Math.max(hardast, fart);
-  boll.status = "traff";
-  boll.slut = nu;
-  popup((perfekt ? "PERFEKT! " : "TRÄFF! ") + fart + " km/h  +" + plus, perfekt ? "#ffe14d" : "#8fe493");
+  if (spelForm === "tid") {
+    poang += plus;
+    popup((perfekt ? "PERFEKT! " : "TRÄFF! ") + fart + " km/h  +" + plus, perfekt ? "#ffe14d" : "#8fe493");
+  } else {
+    popup((perfekt ? "PERFEKT! " : "") + fart + " km/h", perfekt ? "#ffe14d" : "#8fe493");
+  }
   spela(perfekt ? "perfekt" : "traff");
+  // bollen flyger tillbaka över nätet. I matchen kan datorn missa.
+  let fel = null;
+  if (spelForm === "match") {
+    const chans = INST.motFelBas + duell * INST.motFelPerSlag + fart * INST.motFelPerKmh;
+    if (Math.random() < chans) fel = Math.random() < 0.5 ? "nat" : "ute";
+  }
+  let malX = (Math.random() * 2 - 1) * 0.75, malZ = 0.75 + Math.random() * 0.2;
+  if (fel === "nat") malZ = 0.5;
+  if (fel === "ute") { if (Math.random() < 0.5) malZ = 1.12; else malX = Math.sign(malX || 1) * 1.25; }
+  retur = { start: nu, dur: fel === "nat" ? 0.6 : 1.0, fran: { x: boll.mal.x, y: boll.mal.y }, malX, malZ, fel };
+  motstandare.malX = Math.max(-0.9, Math.min(0.9, malX));
+  boll = null;
+}
+
+function poangTill(vem, text) {
+  if (vem === "du") poangDu++; else poangMot++;
+  popup(text, vem === "du" ? "#8fe493" : "#ff6b6b");
+  duell = 0;
+  pausTill = performance.now() + 1400;
+  if (poangDu >= INST.matchTill || poangMot >= INST.matchTill) setTimeout(avslutaMatch, 900);
+}
+
+function avslutaMatch() {
+  if (lage !== "spel") return;
+  lage = "resultat";
+  boll = null; retur = null;
+  spela("slut");
+  $("avslutaKnapp").classList.add("doljd");
+  const vann = poangDu > poangMot;
+  $("resultatRubrik").textContent = vann ? `Du vann ${poangDu}–${poangMot}! 🏆` : `Datorn vann ${poangMot}–${poangDu}`;
+  $("statistik").innerHTML =
+    `<div><b>${poangDu}–${poangMot}</b>resultat</div><div><b>${langstaDuell}</b>längsta bollduell</div>` +
+    `<div><b>${traffar}</b>träffar</div><div><b>${hardast} km/h</b>hårdaste slag</div>`;
+  $("namnDel").classList.toggle("doljd", !platsPa("skuggHardast", hardast, "kmh"));
+  $("namnInput").value = "";
+  ritaListor($("resultatListor"));
+  visa("resultatRuta");
 }
 
 function popup(text, farg) { popupar.push({ text, farg, tid: 1.6 }); }
 
 function avslutaSpel() {
   lage = "resultat";
+  $("resultatRubrik").textContent = "Tiden är slut!";
   boll = null;
   spela("slut");
   $("avslutaKnapp").classList.add("doljd");
@@ -584,7 +664,7 @@ function ritaListor(element) {
 $("sparaKnapp").onclick = () => {
   const namn = $("namnInput").value.toUpperCase().replace(/[^A-ZÅÄÖ]/g, "").slice(0, 3);
   if (!namn) return;
-  if (platsPa("skuggTopp", poang, "poang")) laggTill("skuggTopp", { namn, poang }, "poang");
+  if (spelForm === "tid" && platsPa("skuggTopp", poang, "poang")) laggTill("skuggTopp", { namn, poang }, "poang");
   if (platsPa("skuggHardast", hardast, "kmh")) laggTill("skuggHardast", { namn, kmh: hardast }, "kmh");
   $("namnDel").classList.add("doljd");
   ritaListor($("resultatListor"));
@@ -697,7 +777,7 @@ function ritaBoll(nu) {
     ctx.lineWidth = 4;
     ctx.strokeStyle = "#fff";
     ctx.beginPath(); ctx.arc(boll.mal.x, boll.mal.y, r + 12, -Math.PI / 2, -Math.PI / 2 + Math.min(1, t) * Math.PI * 2); ctx.stroke();
-    text(info.namn + "!", B / 2, 90, Math.min(64, B / 14), info.farg);
+    text(info.namn + "!", B / 2, spelForm === "match" ? 150 : 90, Math.min(56, B / 16), info.farg);
   }
 
   // bollen
@@ -708,18 +788,18 @@ function ritaBoll(nu) {
     ritaFjaderboll(x, y, 0.25 + 0.75 * Math.min(p, 1.2), Math.atan2(boll.mal.y - boll.fran.y, boll.mal.x - boll.fran.x));
   } else {
     const s = (nu - boll.slut) / 1000;
-    if (boll.status === "traff") {
-      ritaFjaderboll(boll.mal.x + (B / 2 - boll.mal.x) * s * 1.5, boll.mal.y - s * 900, Math.max(0.1, 1 - s * 1.2), -Math.PI / 2);
-    } else {
-      ritaFjaderboll(boll.mal.x, boll.mal.y + s * s * 1400, 1, Math.PI / 2);
-    }
+    ritaFjaderboll(boll.mal.x, boll.mal.y + s * s * 1400, 1, Math.PI / 2);
   }
 }
 
 function ritaHud() {
-  if (lage === "spel") {
+  if (lage === "spel" && spelForm === "tid") {
     text(Math.ceil(tidKvar) + " s", B - 30, H - 30, 48, tidKvar < 5 ? "#ff6b6b" : "#fff", "right");
     text(poang + " p", 30, H - 30, 48, "#ffe14d", "left");
+  }
+  if (lage === "spel" && spelForm === "match") {
+    text("DU  " + poangDu + "  –  " + poangMot + "  DATORN", B / 2, 92, Math.min(44, B / 20), "#fff");
+    text("Bollduell: " + duell, 30, H - 30, 30, "#ffe14d", "left");
   }
   if (lage === "fritt") {
     text("FRITT LÄGE", B / 2, 110, 44, "#fff");
@@ -780,22 +860,22 @@ function ritaKalibrering() {
   }
 }
 
-function ritaFarg() {
+function ritaFarg(paBanan) {
   if (valjerFarg) {
     ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
     ctx.fillRect(0, H / 2 - 60, B, 110);
     text("Håll upp racketen och klicka på den färgade duken i bilden", B / 2, H / 2, Math.min(34, B / 26), "#8fe493");
   }
   if (!farg) return;
-  if (racketFarg.hittad) {
+  if (racketFarg.hittad && !paBanan) {
     ctx.strokeStyle = "#39ff14";
     ctx.lineWidth = 5;
     ctx.beginPath(); ctx.arc(racketFarg.x, racketFarg.y, 26, 0, Math.PI * 2); ctx.stroke();
   }
   // liten ruta som visar vad spelet ser som "racketfärg"
   if (maskCanvas.width) {
-    const w = Math.min(260, B * 0.22), h = w * maskCanvas.height / maskCanvas.width;
-    const x = B - w - 14, y = 60;
+    const w = paBanan ? Math.min(140, B * 0.12) : Math.min(260, B * 0.22), h = w * maskCanvas.height / maskCanvas.width;
+    const x = B - w - 14, y = paBanan ? 60 + Math.min(320, B * 0.26) * H / B + 14 : 60;
     ctx.fillStyle = "#000";
     ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
     ctx.imageSmoothingEnabled = false;
@@ -810,6 +890,194 @@ function ritaFarg() {
     ctx.textAlign = "left";
     ctx.fillStyle = racketFarg.hittad ? "#8fe493" : "#ff8a80";
     ctx.fillText(racketFarg.hittad ? "Racketen hittad" : "Ser inte racketen", x, y + h + 18);
+  }
+}
+
+// ---------- SPELETS GÅNG ----------
+function uppdateraSpel(nu, dt) {
+  if (spelForm === "tid") {
+    tidKvar -= dt;
+    if (tidKvar <= 0) { avslutaSpel(); return; }
+  }
+  // datorn springer mot bollen och svingen klingar av
+  const steg = 1.8 * dt;
+  motstandare.x += Math.max(-steg, Math.min(steg, motstandare.malX - motstandare.x));
+  motstandare.sving = Math.max(0, motstandare.sving - dt * 3);
+
+  if (retur) {
+    if ((nu - retur.start) / 1000 >= retur.dur) {
+      const r = retur;
+      retur = null;
+      if (r.fel) {
+        const plats = r.fel === "nat" ? projicera(r.malX, 0.5, 0.05) : projicera(r.malX, r.malZ, 0);
+        liggande = { x: plats.x, y: plats.y, s: plats.s };
+        poangTill("du", r.fel === "nat" ? "I NÄTET! Poäng till dig" : "UTE! Poäng till dig");
+      } else {
+        nyBoll();   // datorn slår tillbaka
+      }
+    }
+    return;
+  }
+  if (!boll) {
+    if (nu > pausTill && lage === "spel") { motstandare.malX = (Math.random() * 2 - 1) * 0.4; nyBoll(); }
+    return;
+  }
+  if (boll.status === "flyger" && (nu - boll.start) / 1000 > boll.flygTid + INST.traffFonster) {
+    boll.status = "miss";
+    boll.slut = nu;
+    spela("miss", 0.4);
+    if (spelForm === "match") poangTill("mot", "MISS! Poäng till datorn");
+    else { popup("MISS!", "#ff6b6b"); pausTill = nu + INST.pausMellan * 1000 + 600; duell = 0; }
+  }
+  if (boll && boll.status === "miss" && (nu - boll.slut) / 1000 > 0.6) boll = null;
+}
+
+// ---------- BANAN OCH DATORN ----------
+// Räknar om en plats på banan till skärmen. x: −1 (vänster sidlinje) till 1 (höger),
+// z: 0 (din baslinje) till 1 (datorns baslinje), hojd: höjd över golvet.
+function projicera(x, z, hojd = 0) {
+  const s = 1 / (1 + 1.6 * z), s1 = 1 / 2.6;
+  const yNara = H * 1.02, yLangt = H * 0.42;
+  const y = yLangt + (yNara - yLangt) * (s - s1) / (1 - s1);
+  return { x: B / 2 + x * B * 0.6 * s, y: y - hojd * H * 0.5 * s, s };
+}
+
+function motRacket() {
+  const fot = projicera(motstandare.x, 0.85);
+  const k = fot.s * H * 0.5;
+  const vinkel = motArmVinkel();
+  const axel = { x: fot.x - 0.09 * k, y: fot.y - 0.6 * k };
+  return { x: axel.x + Math.cos(vinkel) * 0.36 * k, y: axel.y + Math.sin(vinkel) * 0.36 * k };
+}
+function motArmVinkel() {
+  // vilar med racketen uppe, slår från bakom huvudet och framåt
+  const v = motstandare.sving;
+  return (-110 - v * 50 + (v > 0 && v < 0.6 ? (0.6 - v) * 150 : 0)) * Math.PI / 180;
+}
+
+function ritaBanan() {
+  // hallen
+  const vagg = ctx.createLinearGradient(0, 0, 0, H * 0.42);
+  vagg.addColorStop(0, "#1f2d44"); vagg.addColorStop(1, "#34496a");
+  ctx.fillStyle = vagg;
+  ctx.fillRect(0, 0, B, H * 0.42);
+  for (let i = 0; i < 4; i++) {
+    const x = B * (0.15 + i * 0.23);
+    const ljus = ctx.createRadialGradient(x, 0, 0, x, 0, 220);
+    ljus.addColorStop(0, "rgba(255,250,220,0.35)"); ljus.addColorStop(1, "rgba(255,250,220,0)");
+    ctx.fillStyle = ljus; ctx.fillRect(x - 220, 0, 440, 220);
+    ctx.fillStyle = "#fffbe6"; ctx.fillRect(x - 40, 0, 80, 6);
+  }
+  ctx.fillStyle = "#1d5e43";
+  ctx.fillRect(0, H * 0.42, B, H);
+  // planen
+  const hornen = [projicera(-1, 0), projicera(1, 0), projicera(1, 1), projicera(-1, 1)];
+  ctx.fillStyle = "#2e7d5b";
+  ctx.beginPath(); hornen.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,0.9)";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  const linje = (x1, z1, x2, z2) => { const a = projicera(x1, z1), b = projicera(x2, z2); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); };
+  for (const z of [0.35, 0.65, 0.06, 0.94]) linje(-1, z, 1, z);       // servelinjer
+  linje(0, 0, 0, 0.35); linje(0, 0.65, 0, 1);                       // mittlinje
+  linje(-0.88, 0, -0.88, 1); linje(0.88, 0, 0.88, 1);               // singellinjer
+}
+
+function ritaMotstandare() {
+  const fot = projicera(motstandare.x, 0.85);
+  const k = fot.s * H * 0.5;
+  const x = fot.x, y = fot.y;
+  ctx.fillStyle = "rgba(0,0,0,0.25)";
+  ctx.beginPath(); ctx.ellipse(x, y, 0.12 * k, 0.03 * k, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.lineCap = "round";
+  // ben
+  ctx.strokeStyle = "#2b2b3a"; ctx.lineWidth = 0.05 * k;
+  const steg = Math.sin(performance.now() / 90) * (Math.abs(motstandare.malX - motstandare.x) > 0.02 ? 0.03 : 0) * k;
+  ctx.beginPath(); ctx.moveTo(x - 0.04 * k, y - 0.36 * k); ctx.lineTo(x - 0.07 * k + steg, y);
+  ctx.moveTo(x + 0.04 * k, y - 0.36 * k); ctx.lineTo(x + 0.07 * k - steg, y); ctx.stroke();
+  // kropp
+  ctx.strokeStyle = "#e53935"; ctx.lineWidth = 0.17 * k;
+  ctx.beginPath(); ctx.moveTo(x, y - 0.4 * k); ctx.lineTo(x, y - 0.58 * k); ctx.stroke();
+  // huvud
+  ctx.fillStyle = "#f2c9a0";
+  ctx.beginPath(); ctx.arc(x, y - 0.72 * k, 0.075 * k, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#3b2a20";
+  ctx.beginPath(); ctx.arc(x, y - 0.75 * k, 0.07 * k, Math.PI, Math.PI * 2); ctx.fill();
+  // vänster arm (hänger)
+  ctx.strokeStyle = "#f2c9a0"; ctx.lineWidth = 0.04 * k;
+  ctx.beginPath(); ctx.moveTo(x + 0.09 * k, y - 0.6 * k); ctx.lineTo(x + 0.14 * k, y - 0.42 * k); ctx.stroke();
+  // racketarm och racket
+  const v = motArmVinkel();
+  const axel = { x: x - 0.09 * k, y: y - 0.6 * k };
+  const hand = { x: axel.x + Math.cos(v) * 0.17 * k, y: axel.y + Math.sin(v) * 0.17 * k };
+  const huvud = { x: axel.x + Math.cos(v) * 0.36 * k, y: axel.y + Math.sin(v) * 0.36 * k };
+  ctx.beginPath(); ctx.moveTo(axel.x, axel.y); ctx.lineTo(hand.x, hand.y); ctx.stroke();
+  ctx.strokeStyle = "#cfd8dc"; ctx.lineWidth = 0.015 * k;
+  ctx.beginPath(); ctx.moveTo(hand.x, hand.y); ctx.lineTo(axel.x + Math.cos(v) * 0.29 * k, axel.y + Math.sin(v) * 0.29 * k); ctx.stroke();
+  ctx.save(); ctx.translate(huvud.x, huvud.y); ctx.rotate(v);
+  ctx.strokeStyle = "#1e88e5"; ctx.lineWidth = 0.015 * k; ctx.fillStyle = "rgba(255,255,255,0.2)";
+  ctx.beginPath(); ctx.ellipse(0, 0, 0.07 * k, 0.05 * k, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
+function ritaNatet() {
+  const v = projicera(-1.06, 0.5), h = projicera(1.06, 0.5);
+  const vTopp = projicera(-1.06, 0.5, 0.32), hTopp = projicera(1.06, 0.5, 0.32);
+  const vUnder = projicera(-1.06, 0.5, 0.13);
+  ctx.strokeStyle = "#d9d9d9"; ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.moveTo(v.x, v.y); ctx.lineTo(vTopp.x, vTopp.y); ctx.moveTo(h.x, h.y); ctx.lineTo(hTopp.x, hTopp.y); ctx.stroke();
+  const topp = vTopp.y, botten = vUnder.y;
+  ctx.fillStyle = "rgba(20, 20, 20, 0.35)";
+  ctx.fillRect(vTopp.x, topp, hTopp.x - vTopp.x, botten - topp);
+  ctx.strokeStyle = "rgba(255,255,255,0.35)"; ctx.lineWidth = 1;
+  for (let x = vTopp.x; x < hTopp.x; x += 10) { ctx.beginPath(); ctx.moveTo(x, topp); ctx.lineTo(x, botten); ctx.stroke(); }
+  for (let y = topp; y < botten; y += 10) { ctx.beginPath(); ctx.moveTo(vTopp.x, y); ctx.lineTo(hTopp.x, y); ctx.stroke(); }
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(vTopp.x, topp - 3, hTopp.x - vTopp.x, 7);
+}
+
+function ritaRetur(nu) {
+  if (liggande) ritaFjaderboll(liggande.x, liggande.y, Math.max(0.3, liggande.s), 0.4);
+  if (!retur) return;
+  const p = Math.min(1, (nu - retur.start) / 1000 / retur.dur);
+  const slut = retur.fel === "nat" ? projicera(retur.malX, 0.5, 0.2) : projicera(retur.malX, retur.malZ, retur.fel === "ute" ? 0 : 0.55);
+  const lyft = retur.fel === "nat" ? H * 0.08 : H * 0.35;
+  const x = retur.fran.x + (slut.x - retur.fran.x) * p;
+  const y = retur.fran.y + (slut.y - retur.fran.y) * p - Math.sin(p * Math.PI) * lyft;
+  ritaFjaderboll(x, y, 1 + (slut.s * 0.9 - 1) * p, p < 0.5 ? -Math.PI / 2 : Math.PI / 2);
+}
+
+// din racket på banan (följer din riktiga racket)
+function ritaRacketMarkor(k) {
+  const v = Math.atan2(k.racket.y - k.handled.y, k.racket.x - k.handled.x);
+  ctx.save();
+  ctx.globalAlpha = 0.85;
+  ctx.strokeStyle = "#cfd8dc"; ctx.lineWidth = 6; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(k.handled.x, k.handled.y); ctx.lineTo(k.racket.x - Math.cos(v) * 30, k.racket.y - Math.sin(v) * 30); ctx.stroke();
+  ctx.translate(k.racket.x, k.racket.y); ctx.rotate(v);
+  ctx.fillStyle = "rgba(255,255,255,0.25)"; ctx.strokeStyle = "#ffb627"; ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.ellipse(0, 0, 34, 26, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
+// du själv i en liten bild uppe till höger
+function ritaSjalvbild() {
+  if (!video.videoWidth) return;
+  const w = Math.min(320, B * 0.26), h = w * H / B;
+  const rx = B - w - 14, ry = 60;
+  ctx.save();
+  ctx.fillStyle = "#000"; ctx.fillRect(rx - 3, ry - 3, w + 6, h + 6);
+  ctx.beginPath(); ctx.rect(rx, ry, w, h); ctx.clip();
+  const vb = video.videoWidth, vh = video.videoHeight, skala = Math.max(w / vb, h / vh);
+  ctx.translate(rx + w, ry); ctx.scale(-1, 1);
+  ctx.drawImage(video, (w - vb * skala) / 2, (h - vh * skala) / 2, vb * skala, vh * skala);
+  ctx.restore();
+  if (kropp && kropp.syns) {
+    ctx.save();
+    ctx.beginPath(); ctx.rect(rx, ry, w, h); ctx.clip();
+    ctx.translate(rx, ry); ctx.scale(w / B, h / H);
+    ritaSkelett(kropp);
+    ctx.restore();
   }
 }
 
@@ -850,29 +1118,25 @@ function loop(nu) {
     nedrakning -= dt;
     if (nedrakning <= 0) startaSpel();
   }
-  if (lage === "spel") {
-    tidKvar -= dt;
-    if (tidKvar <= 0) avslutaSpel();
-    else {
-      if (!boll || boll.status !== "flyger") {
-        if (boll && (nu - boll.slut) / 1000 > INST.pausMellan) boll = null;
-        if (!boll) { nastaBoll -= dt; if (nastaBoll <= 0) { nyBoll(); nastaBoll = 0.2; } }
-      } else if ((nu - boll.start) / 1000 > boll.flygTid + INST.traffFonster) {
-        boll.status = "miss";
-        boll.slut = nu;
-        popup("MISS!", "#ff6b6b");
-        spela("miss", 0.4);
-      }
-    }
-  }
+  if (lage === "spel") uppdateraSpel(nu, dt);
   for (let i = popupar.length - 1; i >= 0; i--) { popupar[i].tid -= dt; if (popupar[i].tid <= 0) popupar.splice(i, 1); }
 
   // rita
-  ritaVideo();
-  if (kropp && kropp.syns) { ritaSpar(); ritaSkelett(kropp); }
-  ritaBoll(nu);
+  const paBanan = lage === "spel" || lage === "nedrakning";
+  if (paBanan) {
+    ritaBanan();
+    ritaMotstandare();
+    ritaNatet();
+    ritaRetur(nu);
+    ritaBoll(nu);
+    if (kropp && kropp.syns) { ritaSpar(); ritaRacketMarkor(kropp); }
+    ritaSjalvbild();
+  } else {
+    ritaVideo();
+    if (kropp && kropp.syns) { ritaSpar(); ritaSkelett(kropp); }
+  }
   ritaHud();
-  ritaFarg();
+  ritaFarg(paBanan);
   ritaKalibrering();
   requestAnimationFrame(loop);
 }
@@ -883,6 +1147,7 @@ window.skugga = {
   INST, klassificera, kmh,
   get lage() { return lage; }, get boll() { return boll; }, get poang() { return poang; },
   get senasteSlag() { return senasteSlag; }, get axelRef() { return axelRef; },
+  get stallning() { return [poangDu, poangMot, duell]; },
   testaMed(ai) { posAI = ai; visaMeny(); },
 };
 </script>
