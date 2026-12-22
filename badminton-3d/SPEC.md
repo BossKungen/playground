@@ -1,9 +1,9 @@
-# Badminton 3D – spec, testversion
+# Badminton 3D – spec
 
 ## Idén i en mening
 Badminton sett snett bakifrån, där man kan slå åt sidan och inte bara långt och kort.
 
-Det här är en första testversion för att känna på styrningen. Det vanliga badmintonspelet finns kvar i `badminton/`.
+Det vanliga badmintonspelet finns kvar i `badminton/`.
 
 ## Skärm
 - Du ser hela planen snett bakifrån, med din spelare (gul) närmast och datorn (blå) på andra sidan nätet.
@@ -63,6 +63,6 @@ Slå när bollen är precis utom räckhåll, så kastar sig spelaren. Räddninge
 
 **Serven:** har servaren jämn poäng servar man från sin högra ruta, har man udda poäng från den vänstra. Bollen måste landa i rutan snett över nätet, som lyser gult. Annars går poängen till den andra.
 
-## Kvar att bygga, om styrningen känns bra
+## Idéer för nästa steg
 - Lätt, medel och svår
 - Turnering mot motståndare med olika spelstil

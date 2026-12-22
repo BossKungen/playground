@@ -10,7 +10,7 @@ playground/
 │   ├── index.html      ← badmintonspelet
 │   └── SPEC.md         ← planen för spelet
 ├── badminton-3d/
-│   ├── index.html      ← Badminton 3D (testversion): regler, styrning och tecknad grafik
+│   ├── index.html      ← Badminton 3D: regler, styrning och tecknad grafik
 │   ├── modeller.js     ← hallen och spelarna som 3D-modeller
 │   ├── lib/            ← Three.js (MIT-licens)
 │   └── SPEC.md         ← planen för spelet
@@ -78,7 +78,7 @@ Högst upp i `badminton/index.html` finns `INST`, alla inställningar på ett st
 
 ---
 
-## 🏸 Badminton 3D (testversion)
+## 🏸 Badminton 3D
 
 Badminton sett snett bakifrån, där man kan slå åt sidan. Se `badminton-3d/SPEC.md`.
 
