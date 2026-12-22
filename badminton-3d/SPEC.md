@@ -74,13 +74,13 @@ Slå när bollen är precis utom räckhåll, så kastar sig spelaren. Räddninge
 - En startar matchen och får en QR-kod och fem siffror. Den andra skannar eller skriver siffrorna. Var och en ser planen från sin egen sida.
 - Man styr sin egen spelare och avgör själv om man träffar. Den som bollen flyger mot avgör var den landar. Dina bollar flyger lite långsammare när nätet är trögt, så att fördröjningen inte syns.
 - Den som startar matchen är gul och den som går med är blå, på båda skärmarna.
-- Man får ett namn från början, till exempel Player31212, och kan byta det i menyn. Spelet minns det. Båda namnen syns på båda skärmarna. De skickas låsta (ECDH och AES-GCM), eftersom reservvägen är öppen. Kan webbläsaren inte låsa står det "Kompisen".
+- Man får ett namn från början, till exempel Player31212, och kan byta det i menyn. Där väljer man också land. Spelet minns båda. På ryggen står namnet med landet under, som i riktig badminton. Datorn spelar för Danmark. Båda namnen syns på båda skärmarna. De skickas låsta (ECDH och AES-GCM), eftersom reservvägen är öppen. Kan webbläsaren inte låsa står det "Kompisen".
 - Smasharna är lite långsammare än mot datorn (`kompisSmash`).
 - Skärmarna pratar **direkt** med varandra (WebRTC via PeerJS) och har en **reservväg** via öppna meddelandetjänster (MQTT: EMQX och HiveMQ). Reservvägen behövs när nätverket stoppar den direkta. Tjänsterna är gratis och öppna, så inget annat än platser, slag, poäng och de låsta namnen skickas, och de har inga garantier.
 - Allt om detta finns i `kompis.js`.
 
 ## Repriser
-- Datorn väljer vinkel efter vad som hände: hoppsmash som vann poängen från sidan vid nätet, räddning lågt vid golvet, lång bollduell (minst 15 slag) med en kamera som åker med bollen, och matchboll från sidan och sedan bakom vinnaren.
+- Datorn väljer vinkel efter vad som hände: hoppsmash som vann poängen från sidan vid nätet, räddning lågt vid golvet (bland de fyra sista slagen oavsett vem som vann, eller tidigare om räddaren vann poängen), lång bollduell (minst 15 slag) med en kamera som åker med bollen, och matchboll från sidan och sedan bakom vinnaren.
 - Vanliga poäng får ingen repris, och bara matchbollen kan ge repris direkt efter en annan repris.
 - Ett tryck, Enter, mellanslag, S eller Esc hoppar över. Repriserna stängs av i menyn (☰).
 - Mot en kompis ser båda samma repris, och den hoppas över när båda har tryckt. Den som har stängt av repriserna väntar tills kompisen är klar, högst 20 sekunder.

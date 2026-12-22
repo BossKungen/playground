@@ -452,7 +452,7 @@
     return sak(new THREE.LatheGeometry(linje, delar, Math.PI), material, foralder);
   }
 
-  function byggSpelare({ troja, trojaMork, shorts, hy, har, namn, nummer, skor }) {
+  function byggSpelare({ troja, trojaMork, shorts, hy, har, namn, land, skor }) {
     const rot = new THREE.Group();                      // står på golvet och vrids åt rätt håll
     const kropp = new THREE.Group();                    // lutas när man kastar sig
     rot.add(kropp);
@@ -460,19 +460,25 @@
     const hud = mat(hy, 0.55), tyg = mat(troja, 0.8), byxa = mat(shorts, 0.8), strumpa = mat("#f4f6fa", 0.9);
     const harMat = mat(har, 0.75), sko = mat("#fbfcff", 0.5), sula = mat(skor, 0.6);
 
-    // bålen med namn och nummer på ryggen
+    // bålen med namn och land på ryggen
     const bal = new THREE.Group();
     kropp.add(bal);
-    let ryggnamn = namn;
+    let ryggnamn = namn, ryggland = land;
+    // en rad mitt på ryggen, med mindre text när den är lång
+    const ryggrad = (c, b, t, storlek, y) => {
+      const typsnitt = (s) => (c.font = "bold " + s + "px system-ui, sans-serif");
+      typsnitt(storlek);
+      typsnitt(Math.min(storlek, storlek * 310 / c.measureText(t).width));
+      c.fillText(t, b / 2, y);
+    };
     const malaTroja = (c, b, h) => {
       c.fillStyle = troja; c.fillRect(0, 0, b, h);
       c.fillStyle = trojaMork;
       c.fillRect(b * 0.2, 0, b * 0.1, h); c.fillRect(b * 0.7, 0, b * 0.1, h);   // ränder i sidorna
       c.fillRect(0, h * 0.95, b, h * 0.05);
       c.fillStyle = "#ffffff"; c.textAlign = "center";
-      c.font = "bold 62px system-ui, sans-serif"; c.fillText(ryggnamn, b / 2, h * 0.34, 230);
-      c.font = "bold 190px system-ui, sans-serif"; c.fillText(nummer, b / 2, h * 0.74);
-      c.font = "bold 84px system-ui, sans-serif"; c.fillText(nummer, 70, h * 0.45);
+      ryggrad(c, b, ryggnamn, 104, h * 0.44);
+      ryggrad(c, b, ryggland, 74, h * 0.62);
     };
     const tryck = bild(1024, 512, malaTroja);
     const brost = svarvad([[-0.07, 0.168], [0.02, 0.163], [0.14, 0.16], [0.28, 0.182], [0.39, 0.194], [0.47, 0.17], [0.53, 0.1], [0.56, 0.066]],
@@ -569,8 +575,9 @@
     nat2.scale.y = 1.24; nat2.position.y = 0.495;
 
     return {
-      bytNamn(nytt) {
-        ryggnamn = nytt;
+      bytNamn(nytt, nyttLand) {
+        if (nytt === ryggnamn && nyttLand === ryggland) return;
+        ryggnamn = nytt; ryggland = nyttLand;
         malaTroja(tryck.image.getContext("2d"), tryck.image.width, tryck.image.height);
         tryck.needsUpdate = true;
       },
@@ -581,8 +588,8 @@
     };
   }
 
-  let modellDu = byggSpelare({ troja: "#f7a81b", trojaMork: "#1d2a4a", shorts: "#1d2a4a", hy: "#efc19a", har: "#4a2c1a", namn: "DU", nummer: "1", skor: "#f7a81b" });
-  let modellDatorn = byggSpelare({ troja: "#2f9fe0", trojaMork: "#0e3a63", shorts: "#f1f4f9", hy: "#b97b50", har: "#17120f", namn: "DATORN", nummer: "2", skor: "#2f9fe0" });
+  let modellDu = byggSpelare({ troja: "#f7a81b", trojaMork: "#1d2a4a", shorts: "#1d2a4a", hy: "#efc19a", har: "#4a2c1a", namn: "DU", land: "SWEDEN", skor: "#f7a81b" });
+  let modellDatorn = byggSpelare({ troja: "#2f9fe0", trojaMork: "#0e3a63", shorts: "#f1f4f9", hy: "#b97b50", har: "#17120f", namn: "DATORN", land: "DENMARK", skor: "#2f9fe0" });
 
   // ---------- leder ----------
   const UPP = V(0, 1, 0), tQ = new THREE.Quaternion(), tV = V(), tV2 = V(), tM = new THREE.Matrix4();
@@ -957,9 +964,9 @@
     projicera: projiceraRepris,
     rita: rita3d,
     // Namnen på tröjorna. Med blaDu = true har du den blå spelaren och motståndaren den gula.
-    lag(blaDu, mittNamn, namn) {
+    lag(blaDu, mittNamn, mittLand, namn, land) {
       if (blaDu !== harBytt) { [modellDu, modellDatorn] = [modellDatorn, modellDu]; harBytt = blaDu; }
-      modellDu.bytNamn(mittNamn); modellDatorn.bytNamn(namn);
+      modellDu.bytNamn(mittNamn, mittLand); modellDatorn.bytNamn(namn, land);
     },
     visa(pa) { duk.style.display = pa ? "block" : "none"; if (!pa) kamera.x = 0; raknade = langsamma = 0; },
     // till för den som vill titta närmare från konsolen
