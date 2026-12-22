@@ -12,7 +12,9 @@ playground/
 ├── badminton-3d/
 │   ├── index.html      ← Badminton 3D: regler, styrning och tecknad grafik
 │   ├── modeller.js     ← hallen och spelarna som 3D-modeller
-│   ├── lib/            ← Three.js (MIT-licens)
+│   ├── kompis.js       ← menyn och spelet mot en annan spelare
+│   ├── test.html       ← testsida för nyheter i spelet
+│   ├── lib/            ← Three.js, PeerJS och QR-koden (MIT-licens)
 │   └── SPEC.md         ← planen för spelet
 ├── lunar-lander/
 │   ├── index.html      ← Lunar Lander
@@ -81,6 +83,8 @@ Högst upp i `badminton/index.html` finns `INST`, alla inställningar på ett st
 ## 🏸 Badminton 3D
 
 Badminton sett snett bakifrån, där man kan slå åt sidan. Se `badminton-3d/SPEC.md`.
+
+Välj mellan att spela mot datorn och mot en annan spelare. Då startar en av er matchen, och den andra skannar QR-koden eller skriver de fem siffrorna. Båda behöver internet.
 
 | Tangent | Vad händer |
 |---|---|
