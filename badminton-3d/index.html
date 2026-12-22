@@ -80,10 +80,10 @@
   }
   #meny h1 { margin: 0 0 16px; font-size: 32px; color: #ffb627; }
   #meny p { margin: 10px 0; font-size: 16px; line-height: 1.4; }
-  #mNamnrad { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0 0 14px; font-size: 16px; }
-  #mNamn {
-    font: bold 18px system-ui, sans-serif; width: 170px; box-sizing: border-box; padding: 9px 12px; text-align: center;
-    border: 2px solid #3a4a73; border-radius: 10px; background: #0c1428; color: #fff;
+  #mNamnrad { display: grid; grid-template-columns: auto 190px; align-items: center; justify-content: center; gap: 8px 12px; text-align: right; margin: 0 0 14px; font-size: 16px; }
+  #mNamn, #mLand {
+    font: bold 18px system-ui, sans-serif; width: 100%; box-sizing: border-box; padding: 9px 12px; text-align: center;
+    border: 2px solid #3a4a73; border-radius: 10px; background: #0c1428; color: #fff; -webkit-user-select: text; user-select: text;
   }
   #meny [data-sida] { display: none; }
   #meny [data-sida].visa { display: block; }
@@ -93,8 +93,8 @@
   #meny .bla { background: #2f7fd0; color: #fff; }
   #meny .lank { background: none; color: #a9b8d6; font-weight: normal; }
   #meny .eller { margin: 18px 0 10px; color: #a9b8d6; font-size: 15px; }
-  #meny form { display: flex; gap: 10px; }
-  #meny input {
+  #mGaMed { display: flex; gap: 10px; }
+  #mKod {
     flex: 1; min-width: 0; border-radius: 12px; border: 2px solid #44526a; background: #0d1424; color: #fff;
     font: bold 24px system-ui, sans-serif; letter-spacing: 4px; text-align: center; -webkit-user-select: text; user-select: text;
   }
@@ -162,6 +162,8 @@
     <form id="mNamnrad">
       <label for="mNamn">Ditt namn</label>
       <input id="mNamn" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">
+      <label for="mLand">Land</label>
+      <select id="mLand"></select>
     </form>
     <div data-sida="start">
       <button id="mFortsatt" class="stor gul">Fortsätt</button>

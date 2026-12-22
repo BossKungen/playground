@@ -14,7 +14,7 @@
 //  Det enda som skickas är spelet: platser, slag och poäng, och namnen i låst form.
 // =====================================================================
 (function () {
-  const VERSION = 2;               // båda måste ha samma, annars räknar spelen olika
+  const VERSION = 3;               // båda måste ha samma, annars räknar spelen olika
   const SERVRAR = window.TESTSERVRAR || {
     peer: { config: { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun.cloudflare.com:3478" }] } },
     mqtt: ["wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt"],
@@ -47,26 +47,45 @@
     meny.classList.remove("oppen");
     if (document.activeElement) document.activeElement.blur();
   }
+  // Länderna man kan spela för: namnet i menyn, och det som står på tröjan som i riktiga tävlingar
+  const LANDER = {
+    SE: ["Sverige", "SWEDEN"], AU: ["Australien", "AUSTRALIA"], BE: ["Belgien", "BELGIUM"], BR: ["Brasilien", "BRAZIL"], BG: ["Bulgarien", "BULGARIA"],
+    DK: ["Danmark", "DENMARK"], EG: ["Egypten", "EGYPT"], EE: ["Estland", "ESTONIA"], PH: ["Filippinerna", "PHILIPPINES"], FI: ["Finland", "FINLAND"],
+    FR: ["Frankrike", "FRANCE"], GR: ["Grekland", "GREECE"], HK: ["Hongkong", "HONG KONG"], IN: ["Indien", "INDIA"], ID: ["Indonesien", "INDONESIA"],
+    IE: ["Irland", "IRELAND"], IS: ["Island", "ICELAND"], IL: ["Israel", "ISRAEL"], IT: ["Italien", "ITALY"], JP: ["Japan", "JAPAN"],
+    CA: ["Kanada", "CANADA"], CN: ["Kina", "CHINA"], HR: ["Kroatien", "CROATIA"], LV: ["Lettland", "LATVIA"], LT: ["Litauen", "LITHUANIA"],
+    MY: ["Malaysia", "MALAYSIA"], MX: ["Mexiko", "MEXICO"], NL: ["Nederländerna", "NETHERLANDS"], NG: ["Nigeria", "NIGERIA"], NO: ["Norge", "NORWAY"],
+    NZ: ["Nya Zeeland", "NEW ZEALAND"], PL: ["Polen", "POLAND"], PT: ["Portugal", "PORTUGAL"], RO: ["Rumänien", "ROMANIA"], CH: ["Schweiz", "SWITZERLAND"],
+    RS: ["Serbien", "SERBIA"], SG: ["Singapore", "SINGAPORE"], ES: ["Spanien", "SPAIN"], GB: ["Storbritannien", "GREAT BRITAIN"], ZA: ["Sydafrika", "SOUTH AFRICA"],
+    KR: ["Sydkorea", "KOREA"], TW: ["Taiwan", "CHINESE TAIPEI"], TH: ["Thailand", "THAILAND"], CZ: ["Tjeckien", "CZECHIA"], TR: ["Turkiet", "TÜRKIYE"],
+    DE: ["Tyskland", "GERMANY"], UA: ["Ukraina", "UKRAINE"], HU: ["Ungern", "HUNGARY"], US: ["USA", "USA"], VN: ["Vietnam", "VIETNAM"], AT: ["Österrike", "AUSTRIA"],
+  };
+  const riktigtLand = (l) => (typeof l === "string" && Object.hasOwn(LANDER, l) ? l : "SE");
+  for (const l in LANDER) $("mLand").add(new Option(LANDER[l][0], l));
+
   // Den som startar matchen är gul och den som går med är blå, på båda skärmarna
   const GUL = du.farg, BLA = datorn.farg;
-  function bytMotstandare(namn, blaDu = false) {
+  function bytMotstandare(namn, blaDu = false, land = "DK") {
     datorn.namn = namn;
+    datorn.land = land;
     du.farg = blaDu ? BLA : GUL;
     datorn.farg = blaDu ? GUL : BLA;
-    if (modeller) modeller.lag(blaDu, du.namn.toUpperCase(), namn.toUpperCase());
+    if (modeller) modeller.lag(blaDu, du.namn.toUpperCase(), LANDER[du.land][1], namn.toUpperCase(), LANDER[land][1]);
   }
 
   // Ditt namn. Man får ett från början, till exempel Player31212, och kan byta det i menyn.
   const NAMNLANGD = 14;
   const stadaNamn = (t) => Array.from(String(t).replace(/[\p{C}\p{Z}\s]+/gu, " ").trim()).slice(0, NAMNLANGD).join("").trim();
-  function sparaNamn(t) {
+  function sparaNamn(t, land) {
+    du.land = riktigtLand(land);
+    $("mLand").value = du.land;
     du.namn = stadaNamn(t) || "Player" + (10000 + Math.floor(Math.random() * 90000));
     $("mNamn").value = du.namn;
-    try { localStorage.setItem("badminton3d-namn", du.namn); } catch (fel) {}
-    bytMotstandare(datorn.namn, du.farg === BLA);
+    try { localStorage.setItem("badminton3d-namn", du.namn); localStorage.setItem("badminton3d-land", du.land); } catch (fel) {}
+    bytMotstandare(datorn.namn, du.farg === BLA, datorn.land);
     if (rum) rum.skickaNamn();
   }
-  $("mNamn").onchange = () => sparaNamn($("mNamn").value);
+  $("mNamn").onchange = $("mLand").onchange = () => sparaNamn($("mNamn").value, $("mLand").value);
   $("mNamnrad").onsubmit = (e) => { e.preventDefault(); $("mNamn").blur(); };
 
   $("menyKnapp").onclick = () => { $("menyKnapp").blur(); oppnaMeny(kompis ? "match" : "start"); };
@@ -310,7 +329,7 @@
       if (!delad) return;
       const vem = den, iv = crypto.getRandomValues(new Uint8Array(12));
       try {
-        const last = await lasare.encrypt({ name: "AES-GCM", iv }, await delad, new TextEncoder().encode(du.namn.padEnd(NAMNLANGD)));
+        const last = await lasare.encrypt({ name: "AES-GCM", iv }, await delad, new TextEncoder().encode(JSON.stringify({ n: du.namn, l: du.land }).padEnd(60)));
         if (!stangd && den === vem) handelse({ t: "namn", i: tillText(iv), d: tillText(last) });
       } catch (fel) {}
     }
@@ -318,10 +337,11 @@
       const vem = den;
       try {
         const ren = await lasare.decrypt({ name: "AES-GCM", iv: franText(m.i) }, await delad, franText(m.d));
-        const namn = stadaNamn(new TextDecoder().decode(ren));
+        const svar = JSON.parse(new TextDecoder().decode(ren));
+        const namn = stadaNamn(svar.n);
         if (stangd || den !== vem || !namn) return;
         meddelande = meddelande.replace(datorn.namn, () => namn);
-        bytMotstandare(namn, !vard);
+        bytMotstandare(namn, !vard, riktigtLand(svar.l));
       } catch (fel) {}
     }
 
@@ -333,7 +353,7 @@
       matchNr = 1;
       repris.nollstall(true);
       senastHort = nu();
-      bytMotstandare("Kompisen", !vard);
+      bytMotstandare("Kompisen", !vard, "SE");
       kompis = spel;
       bytNycklar();
       harSpelat = false;
@@ -507,9 +527,9 @@
   // ===================================================================
   //  STARTA
   // ===================================================================
-  let sparat = "";
-  try { sparat = localStorage.getItem("badminton3d-namn") || ""; } catch (fel) {}
-  sparaNamn(sparat);
+  let sparat = "", land = "";
+  try { sparat = localStorage.getItem("badminton3d-namn") || ""; land = localStorage.getItem("badminton3d-land"); } catch (fel) {}
+  sparaNamn(sparat, land);
   oppnaMeny("start");
   const inbjudan = new URLSearchParams(location.search).get("rum");      // kom hit via QR-koden
   if (/^\d{5}$/.test(inbjudan || "")) oppnaRum(inbjudan, false);

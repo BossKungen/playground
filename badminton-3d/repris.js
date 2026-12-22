@@ -2,7 +2,7 @@
 //  REPRISERNA
 //  Spelet minns de senaste sekunderna och spelar upp dem i slow motion:
 //  - Hoppsmash som vann poängen: från sidan vid nätet
-//  - Räddning av den som sedan vann poängen: lågt vid golvet
+//  - Räddning på slutet av duellen, eller tidigare om räddaren vann poängen: lågt vid golvet
 //  - Lång bollduell: en kamera som åker med bollen, de sista slagen
 //  - Matchboll: först från sidan, sedan bakom vinnaren
 //  Vanliga poäng får ingen repris, och aldrig två poäng i rad.
@@ -10,6 +10,7 @@
 // =====================================================================
 const repris = (function () {
   const MINNE = 14;                // så många sekunder kommer spelet ihåg
+  const SISTA_SLAGEN = 4;          // en räddning bland så många sista slag får repris även om räddaren förlorade
   const LANG_DUELL = 15;           // så många slag räknas som en lång duell
   const DELAR_P = ["x", "y", "z", "vx", "vz", "steg", "slagTimer", "kastTimer", "liggTimer", "kastX", "kastZ", "hallTid"];
   const DELAR_B = ["x", "y", "z", "vx", "vy", "vz"];
@@ -75,8 +76,10 @@ const repris = (function () {
       return [{ vinkel: "sidan", fran, till: slut, traff: sista }, { vinkel: "bakom", fran, till: slut, traff: sista, vem: vinnare }];
     }
     if (sista.vem === vinnare && sista.typ === "smash" && sista.hopp) return [{ vinkel: "sidan", fran: sista.tid - 0.8, till: slut, traff: sista }];
-    const raddning = traffar.slice(-4).reverse().find((t) => t.typ === "raddning" && t.vem === vinnare);
-    if (raddning) return [{ vinkel: "golvet", fran: raddning.tid - 0.7, till: Math.min(slut, raddning.tid + 1.5), traff: raddning, vem: vinnare }];
+    // En räddning bland de sista slagen får alltid repris. En tidigare får det om den gav poäng och finns kvar på filmen.
+    const iFilmen = (t) => film.length && t.tid - 0.7 >= film[0].tid;
+    const raddning = traffar.filter((t, i) => t.typ === "raddning" && iFilmen(t) && (i >= traffar.length - SISTA_SLAGEN || t.vem === vinnare)).pop();
+    if (raddning) return [{ vinkel: "golvet", fran: raddning.tid - 0.7, till: Math.min(slut, raddning.tid + 1.5), traff: raddning, vem: raddning.vem }];
     if (duellSlag >= LANG_DUELL) {
       const t = traffar[Math.max(0, traffar.length - 3)];
       return [{ vinkel: "bollen", fran: t.tid - 0.4, till: slut, traff: t, fart: 0.65 }];
