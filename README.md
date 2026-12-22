@@ -9,6 +9,9 @@ playground/
 ├── badminton/
 │   ├── index.html      ← badmintonspelet
 │   └── SPEC.md         ← planen för spelet
+├── badminton-3d/
+│   ├── index.html      ← Badminton 3D (testversion)
+│   └── SPEC.md         ← planen för spelet
 ├── lunar-lander/
 │   ├── index.html      ← Lunar Lander
 │   └── SPEC.md         ← planen för spelet
@@ -70,6 +73,20 @@ Högst upp i `badminton/index.html` finns `INST`, alla inställningar på ett st
 5. Egna färger, namn och klubbtröjor
 6. **Styr spelet med handen framför webbkameran**
 7. Din egen idé!
+
+---
+
+## 🏸 Badminton 3D (testversion)
+
+Badminton sett snett bakifrån, där man kan slå åt sidan. Se `badminton-3d/SPEC.md`.
+
+| Tangent | Vad händer |
+|---|---|
+| ← → ↑ ↓ | Spring |
+| Mellanslag | Håll in och släpp för att slå. Längre tryck = längre boll |
+| ← eller → när du släpper | Bollen går åt det hållet |
+
+På mobil och surfplatta finns en styrspak till vänster och knappen SLÅ till höger.
 
 ---
 

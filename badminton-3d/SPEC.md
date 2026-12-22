@@ -1,0 +1,41 @@
+# Badminton 3D – spec, testversion
+
+## Idén i en mening
+Badminton sett snett bakifrån, där man kan slå åt sidan och inte bara långt och kort.
+
+Det här är en första testversion för att känna på styrningen. Det vanliga badmintonspelet finns kvar i `badminton/`.
+
+## Skärm
+- Du ser hela planen snett bakifrån, med din spelare (gul) närmast och datorn (blå) på andra sidan nätet.
+- Fungerar både liggande och stående på mobilen.
+- Allt ritas med kod. Platser räknas i meter: `x` är åt sidan, `y` uppåt och `z` framåt. `projicera()` gör om dem till platser på skärmen.
+
+## Styrning
+| Tangent | På skärmen | Vad händer |
+|---|---|---|
+| ← → ↑ ↓ | Styrspak på vänstra halvan | Spring åt alla håll |
+| Mellanslag | SLÅ | Håll in för att ladda, släpp för att slå |
+| ← eller → när man släpper | Spaken åt sidan när man släpper | Bollen går åt det hållet. Annars går den mot mitten. |
+| Enter | SLÅ | Ny match (när matchen är slut) |
+
+- Mätaren fungerar som i det vanliga spelet: gult är bra, rött är för kort eller för långt.
+- Medan man laddar visar en ring på datorns sida var bollen landar.
+- Står man redan rätt när man laddar går spelaren långsamt, så att man kan sikta utan att springa bort från bollen.
+
+## Se bollen
+- Skuggan sitter rakt under bollen, och ett tunt streck visar hur högt den är.
+- En ring på golvet visar var bollen landar. En yttre ring krymper mot den, och när de möts är bollen lagom hög att slå.
+- **Gul ring:** spring dit. **Grön:** du når bollen nu. **Röd:** bollen går ut, låt den gå.
+- Flyger bollen ovanför skärmen visar en pil var den är.
+
+## Datorn
+- Springer dit bollen kommer, och siktar ofta dit du inte står.
+- Missar oftare ju längre den måste springa.
+
+## Regler
+Samma som i det vanliga spelet: till 21 med två poängs marginal, högst 30. Den som vann bollen servar.
+
+## Kvar att bygga, om styrningen känns bra
+- Smash och att kasta sig, från det vanliga spelet
+- Smartare dator och svårighetsgrader
+- Ljud

@@ -1,0 +1,1133 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="../manifest.json">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Playground">
+
+<title>Badminton 3D</title>
+<style>
+  html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+  body {
+    background: #161d29; color: #e8edf3;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+  .tillbaka {
+    position: fixed; z-index: 5;
+    top: calc(8px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left));
+    width: 40px; height: 40px; border-radius: 50%; background: rgba(0, 0, 0, 0.5);
+    color: #fff; text-decoration: none; font-size: 20px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .hjalp {
+    position: fixed; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 15px;
+    pointer-events: none; text-shadow: 0 1px 3px #000;
+  }
+  kbd {
+    background: #2b3648; border: 1px solid #44526a; border-bottom-width: 3px; border-radius: 5px;
+    padding: 1px 7px; font-family: inherit; font-size: 13px;
+  }
+
+  /* ---------- mobil och surfplatta ---------- */
+  #pek { display: none; }
+  body.pek #pek { display: block; }
+  body.pek .hjalp { display: none; }
+  /* hela vänstra halvan av skärmen är styrspak, så man behöver inte titta på fingret */
+  #spakYta { position: fixed; left: 0; top: 60px; bottom: 0; width: 50%; touch-action: none; }
+  #spak {
+    position: fixed; width: 116px; height: 116px; margin: -58px 0 0 -58px; border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.45); background: rgba(0, 0, 0, 0.28);
+    box-sizing: border-box; pointer-events: none;
+  }
+  #spakKnopp {
+    position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px;
+    border-radius: 50%; background: rgba(255, 255, 255, 0.65);
+  }
+  #kSla {
+    position: fixed; right: calc(24px + env(safe-area-inset-right)); bottom: calc(28px + env(safe-area-inset-bottom));
+    width: 104px; height: 104px; border-radius: 50%; padding: 0;
+    border: 2px solid rgba(255, 255, 255, 0.6); background: rgba(255, 182, 39, 0.6); color: #fff;
+    font: bold 24px system-ui, sans-serif; touch-action: none;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+  #kSla.tryckt { background: rgba(255, 220, 140, 0.8); }
+
+  /* ---------- fullskärm ---------- */
+  #helskarm {
+    position: fixed; z-index: 20;
+    top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right));
+    width: 40px; height: 40px; border-radius: 50%; border: none; cursor: pointer;
+    background: rgba(0, 0, 0, 0.5); color: #fff; font-size: 20px; line-height: 40px; padding: 0;
+  }
+  #helskarmTips {
+    display: none; position: fixed; inset: 0; z-index: 30;
+    background: rgba(0, 0, 0, 0.88); color: #fff; font: 18px system-ui, sans-serif;
+    align-items: center; justify-content: center; text-align: center; padding: 30px; line-height: 1.6;
+  }
+  #helskarmTips b { color: #ffb627; }
+</style>
+</head>
+<body>
+
+<canvas id="spel"></canvas>
+
+<a class="tillbaka" href="../index.html" title="Alla spel">←</a>
+
+<button id="helskarm" title="Fullskärm">⛶</button>
+<div id="helskarmTips">
+  <div>
+    På iPhone fungerar inte fullskärm direkt i Safari.<br><br>
+    Tryck på <b>Dela-knappen</b> (fyrkanten med pilen) och välj<br><b>Lägg till på hemskärmen</b>.<br><br>
+    Öppna sedan Playground från hemskärmen, så får du hela skärmen.<br><br>
+    <small>(tryck för att stänga)</small>
+  </div>
+</div>
+
+<div class="hjalp">
+  <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> spring &nbsp;·&nbsp;
+  <kbd>Mellanslag</kbd> håll in och släpp för att slå &nbsp;·&nbsp;
+  håll <kbd>←</kbd> eller <kbd>→</kbd> när du släpper för att slå åt sidan
+</div>
+
+<div id="pek">
+  <div id="spakYta"></div>
+  <div id="spak"><div id="spakKnopp"></div></div>
+  <button id="kSla">SLÅ</button>
+</div>
+
+<script>
+// =====================================================================
+//  INSTÄLLNINGAR – ändra siffrorna och se vad som händer!
+//  Allt mäts i meter och sekunder, precis som på en riktig plan.
+// =====================================================================
+const INST = {
+  gravitation: 10,        // hur hårt fjäderbollen dras nedåt
+  luftmotstand: 0.14,     // högre = bollen bromsar in mer (som en riktig fjäderboll)
+  spelarFart: 5.6,        // hur snabbt du springer
+  siktFart: 0.3,          // hur mycket av farten man har kvar när man står rätt och siktar
+  rackvidd: 1.4,          // hur långt bort du når bollen
+  slagTid: 0.3,           // hur länge ett racketslag pågår
+  laddTillNat: 0.18,      // tid att ladda tills bollen når över nätet, längst bak
+  laddTillLang: 0.25,     // tid därefter tills slaget är riktigt långt
+  laddMarginal: 0.45,     // hur länge ett långt slag "väntar" innan det blir för långt
+  slagLangd: 14.4,        // hur långt bollen går när mätaren är full
+  siktBredd: 2.45,        // hur långt åt sidan man kan slå, räknat från mitten
+  datornFart: 2.9,        // högre = snabbare och svårare motståndare
+  datornRackvidd: 1.1,    // hur långt bort datorn når bollen
+  datornMissChans: 0.03,  // chansen att datorn missar när den står rätt (0.03 = 3 %)
+  datornMissSpring: 0.035, // så mycket ökar chansen för varje meter den måste springa
+  datornUteChans: 0.06,   // chansen att datorn slår för långt
+  datornSiktar: 0.5,      // hur ofta datorn siktar dit du inte står
+  vinstPoang: 21,         // hur många poäng man spelar till
+};
+
+// =====================================================================
+//  PLANEN
+//  x = åt sidan (0 är mitten), y = uppåt (0 är golvet),
+//  z = framåt (0 är nätet, minus är din sida, plus är datorns sida)
+// =====================================================================
+const SIDLINJE = 3.05;       // från mitten ut till sidlinjen
+const BASLINJE = 6.7;        // från nätet till den bakre linjen
+const SERVE_LINJE = 1.98;    // servelinjens avstånd från nätet
+const NAT_TOPP = 1.55;       // hur högt nätet är
+
+const canvas = document.getElementById("spel");
+const ctx = canvas.getContext("2d");
+
+// Mobil eller surfplatta? Då visas styrspak och knapp på skärmen.
+let pekskarm = matchMedia("(pointer: coarse)").matches;
+document.body.classList.toggle("pek", pekskarm);
+
+// =====================================================================
+//  KAMERAN – gör om en plats i hallen till en plats på skärmen
+// =====================================================================
+const kamera = { y: 7, z: -14, sin: 0, cos: 1, skala: 1, mittX: 0, mittY: 0 };
+let bredd = 0, hojd = 0;     // skärmens storlek
+let ui = 1;                  // hur stor texten ska vara
+let bakgrund = null;         // hallen ritas en gång och sparas här
+
+// Ju längre bort något är, desto mindre blir det. "s" är antal pixlar per meter där.
+function projicera(x, y, z) {
+  const dy = y - kamera.y, dz = z - kamera.z;
+  const djup = dz * kamera.cos - dy * kamera.sin;
+  const upp = dy * kamera.cos + dz * kamera.sin;
+  const s = kamera.skala / djup;
+  return { x: kamera.mittX + x * s, y: kamera.mittY - upp * s, s };
+}
+
+// Ställer kameran så att hela planen syns, oavsett hur skärmen ser ut.
+function anpassaStorlek() {
+  bredd = innerWidth;
+  hojd = innerHeight;
+  const tathet = Math.min(devicePixelRatio || 1, 2);
+  canvas.width = Math.round(bredd * tathet);
+  canvas.height = Math.round(hojd * tathet);
+  ui = Math.max(0.72, Math.min(1.25, Math.min(bredd, hojd) / 560));
+
+  const staende = hojd > bredd;
+  kamera.y = staende ? 10.5 : 7.4;           // högre upp när mobilen hålls stående
+  kamera.z = -14;
+  const lutning = Math.atan2(kamera.y, -kamera.z);
+  kamera.sin = Math.sin(lutning);
+  kamera.cos = Math.cos(lutning);
+
+  // allt det här ska få plats
+  kamera.skala = 1; kamera.mittX = 0; kamera.mittY = 0;
+  const horn = [[-3.7, 0, -7.4], [3.7, 0, -7.4], [-3.7, 0, 7], [0, 5.2, -1], [0, 2.6, 7]]
+    .map((h) => projicera(...h));
+  const x0 = Math.min(...horn.map((h) => h.x)), x1 = Math.max(...horn.map((h) => h.x));
+  const y0 = Math.min(...horn.map((h) => h.y)), y1 = Math.max(...horn.map((h) => h.y));
+  const over = staende ? 110 : 8;
+  const under = pekskarm ? (staende ? 170 : 4) : 40; // plats för knapparna eller hjälptexten
+  const plats = hojd - over - under;
+  kamera.skala = Math.min(bredd / (x1 - x0), plats / (y1 - y0));
+  kamera.mittX = bredd / 2;
+  kamera.mittY = over + plats / 2 - kamera.skala * (y0 + y1) / 2;
+
+  bakgrund = document.createElement("canvas");
+  bakgrund.width = canvas.width;
+  bakgrund.height = canvas.height;
+  const b = bakgrund.getContext("2d");
+  b.setTransform(tathet, 0, 0, tathet, 0, 0);
+  ritaHall(b);
+  ctx.setTransform(tathet, 0, 0, tathet, 0, 0);
+  spakTillbaka();
+}
+
+// =====================================================================
+//  STYRNINGEN – tangentbord och styrspak ger samma svar
+// =====================================================================
+const tangenter = {};
+const spak = { id: null, x: 0, y: 0, bottenX: 0, bottenY: 0 };
+
+// Åt vilket håll styr man? x = åt sidan, z = framåt/bakåt, båda från -1 till 1.
+function styrning() {
+  let x = spak.x, z = -spak.y;
+  if (tangenter["ArrowLeft"]) x -= 1;
+  if (tangenter["ArrowRight"]) x += 1;
+  if (tangenter["ArrowUp"]) z += 1;
+  if (tangenter["ArrowDown"]) z -= 1;
+  const langd = Math.hypot(x, z);
+  return langd > 1 ? { x: x / langd, z: z / langd } : { x, z };
+}
+
+// Vart siktar man i sidled? Räknas för sig, så att snett framåt ändå ger ett helt slag åt sidan.
+function siktning() {
+  let x = spak.x * 1.4;
+  if (tangenter["ArrowLeft"]) x -= 1;
+  if (tangenter["ArrowRight"]) x += 1;
+  return Math.max(-1, Math.min(1, x));
+}
+
+addEventListener("keydown", (e) => {
+  if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(e.key)) e.preventDefault();
+  if (!tangenter[e.key]) {
+    if (e.key === " ") laddaSlag();
+    if (e.key === "Enter" && lage === "slut") nyMatch();
+  }
+  tangenter[e.key] = true;
+});
+addEventListener("keyup", (e) => {
+  tangenter[e.key] = false;
+  if (e.key === " ") { e.preventDefault(); slappSlag(); }
+});
+// Byter man fönster ska inget fastna nedtryckt
+addEventListener("blur", () => {
+  for (const t in tangenter) tangenter[t] = false;
+  du.laddar = false;
+  spakTillbaka();
+});
+
+// =====================================================================
+//  SPELARNA
+// =====================================================================
+function nySpelare(namn, riktning, farg) {
+  return {
+    namn, riktning, farg,  // riktning +1 = tittar bort från kameran, -1 = tittar mot den
+    x: 0, z: -4 * riktning,
+    vx: 0, vz: 0,
+    steg: 0,               // var i löpsteget benen är
+    slagTimer: 0,          // > 0 betyder att spelaren håller på att slå
+    harTraffat: false,
+    traff: null,           // åt vilket håll racketen sträcktes när den träffade
+    malX: 0, malZ: 0,      // var bollen ska landa
+    laddar: false,         // håller in SLÅ
+    laddning: 0,           // hur mycket mätaren är fylld (0 till 1)
+    hallTid: 0,            // hur länge man har hållit in SLÅ
+    sikteX: 0,             // vart man siktar i sidled
+  };
+}
+const du = nySpelare("Du", +1, "#ffb627");
+const datorn = nySpelare("Datorn", -1, "#4fc3f7");
+
+function motstandare(p) { return p === du ? datorn : du; }
+
+// Springer åt ett håll, men stannar på sin egen planhalva
+function flytta(p, vx, vz, dt) {
+  const gammalX = p.x, gammalZ = p.z;
+  p.x = Math.max(-SIDLINJE - 0.7, Math.min(SIDLINJE + 0.7, p.x + vx * dt));
+  let fram = -(p.z + vz * dt) * p.riktning;      // avstånd från nätet
+  const narmast = lage === "serve" && servare === p ? SERVE_LINJE + 0.15 : 0.45;
+  fram = Math.max(narmast, Math.min(BASLINJE + 0.8, fram));
+  p.z = -fram * p.riktning;
+  p.vx = (p.x - gammalX) / dt;
+  p.vz = (p.z - gammalZ) / dt;
+  p.steg += Math.hypot(p.vx, p.vz) * dt * 3.2;
+}
+
+// Är bollen inom räckhåll för racketen?
+function iTraffzon(p) {
+  const rackvidd = p === du ? INST.rackvidd : INST.datornRackvidd;
+  return boll.z * p.riktning < 0 && boll.y > 0.12 && boll.y < 2.75 &&
+         Math.hypot(boll.x - p.x, boll.z - p.z - 0.25 * p.riktning) < rackvidd;
+}
+
+function svinga(p, malX, malZ) {
+  if (p.slagTimer > 0) return;
+  p.slagTimer = INST.slagTid;
+  p.harTraffat = false;
+  p.traff = null;
+  p.malX = malX;
+  p.malZ = malZ;
+}
+
+function kollaTraff(p) {
+  if (p.slagTimer <= 0 || p.harTraffat || senastSlog === p || !boll.iLuften || boll.natFel) return;
+  if (iTraffzon(p)) sla(p, "slag");
+}
+
+// =====================================================================
+//  LADDA OCH SIKTA
+//  Håll in SLÅ för längden, och håll åt sidan för att slå åt sidan.
+// =====================================================================
+function laddaSlag() {
+  if (lage === "slut") return;
+  du.laddar = true;
+  du.laddning = 0;
+  du.hallTid = 0;
+  du.sikteX = 0;
+}
+
+// Hur mycket måste mätaren fyllas för att bollen ska gå över nätet men ändå hamna inne?
+function gronZon() {
+  return {
+    fran: (0.55 - du.z) / INST.slagLangd,
+    till: (BASLINJE - 0.3 - du.z) / INST.slagLangd,
+  };
+}
+
+// Hur full är mätaren efter en viss tid?
+// Först går det fort upp till det gula, sedan saktar den in vid ett långt slag
+// och väntar en stund där. Håller man ännu längre blir det för långt.
+function laddKurva(tid) {
+  const zon = gronZon();
+  const avstand = Math.min(1, -du.z / BASLINJE);  // 0 = vid nätet, 1 = längst bak
+  const langt = zon.till - 0.01;
+
+  const tillNat = INST.laddTillNat * avstand;
+  if (tid < tillNat) return zon.fran * tid / tillNat;
+  tid -= tillNat;
+  if (tid < INST.laddTillLang) {
+    const kvar = 1 - tid / INST.laddTillLang;
+    return zon.fran + 0.001 + (langt - zon.fran - 0.001) * (1 - kvar * kvar);
+  }
+  tid -= INST.laddTillLang;
+  const marginal = INST.laddMarginal * (0.4 + 0.6 * avstand); // kortare nära nätet
+  if (tid < marginal) return langt;
+  return Math.min(1, zon.till + 0.01 + (tid - marginal) * 0.5);
+}
+
+// Var landar bollen om man släpper nu? Rött är alltid ett misslyckat slag.
+function siktePunkt() {
+  const zon = gronZon();
+  let z = du.z + du.laddning * INST.slagLangd;
+  if (du.laddning < zon.fran) z = Math.min(z, 0.15);                      // för kort
+  else if (du.laddning > zon.till) z = Math.max(z, BASLINJE + 0.4);       // för långt
+  else z = Math.max(z, 0.55);
+  return { x: du.sikteX, z };
+}
+
+// Slaget kommer när man släpper.
+function slappSlag() {
+  if (!du.laddar) return;
+  du.laddar = false;
+  const mal = siktePunkt();
+  if (lage === "serve" && servare === du) { du.malX = mal.x; du.malZ = mal.z; serva(du); }
+  else if (lage === "spel") svinga(du, mal.x, mal.z);
+}
+
+// =====================================================================
+//  FJÄDERBOLLEN
+// =====================================================================
+const boll = {
+  x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0,
+  iLuften: false, natFel: false,
+  landar: null,      // var och när den tar i golvet
+  slagPunkt: null,   // var och när den är lagom hög att slå
+  spar: [],          // de senaste platserna, ritas som en svans
+};
+let tid = 0;         // speltiden i sekunder
+
+// Flyttar bollen en liten bit framåt i tiden.
+// Luftmotståndet växer med farten – därför bromsar en fjäderboll in så snabbt.
+function flyttaBoll(b, dt) {
+  const broms = INST.luftmotstand * Math.hypot(b.vx, b.vy, b.vz) * dt;
+  b.vx -= broms * b.vx;
+  b.vy -= broms * b.vy + INST.gravitation * dt;
+  b.vz -= broms * b.vz;
+  b.x += b.vx * dt;
+  b.y += b.vy * dt;
+  b.z += b.vz * dt;
+}
+
+// Låtsas slå bollen rakt fram och se hur långt den går.
+// Nätet står "tillNat" meter bort.
+function simulera(hojdStart, fart, vinkel, tillNat) {
+  const b = { x: 0, y: hojdStart, z: 0, vx: 0, vy: Math.sin(vinkel) * fart, vz: Math.cos(vinkel) * fart };
+  for (let i = 0; i < 1200; i++) {
+    const forra = b.z;
+    flyttaBoll(b, 1 / 120);
+    if (forra <= tillNat && b.z > tillNat && b.y < NAT_TOPP + 0.08) return { langd: b.z, inINatet: true };
+    if (b.y <= 0) break;
+  }
+  return { langd: b.z, inINatet: false };
+}
+
+// Räknar ut hur hårt man ska slå för att bollen ska landa på rätt plats.
+function sikta(malX, malZ, grader, riktning) {
+  const dx = malX - boll.x, dz = malZ - boll.z;
+  const langd = Math.max(0.05, Math.hypot(dx, dz));
+  const overNat = malZ * riktning > 0.3;          // annars är slaget för kort och ska misslyckas
+  const tillNat = overNat ? langd * Math.abs(boll.z / dz) : Infinity;
+  let svar = null;
+  for (let g = grader; g <= 80; g += 6) {
+    const vinkel = g * Math.PI / 180;
+    let lag = 0, hog = 90;
+    for (let i = 0; i < 22; i++) {
+      const fart = (lag + hog) / 2;
+      const r = simulera(boll.y, fart, vinkel, tillNat);
+      if (r.inINatet || r.langd < langd) lag = fart; else hog = fart;
+    }
+    svar = {
+      vx: Math.cos(vinkel) * hog * dx / langd,
+      vy: Math.sin(vinkel) * hog,
+      vz: Math.cos(vinkel) * hog * dz / langd,
+    };
+    const r = simulera(boll.y, hog, vinkel, tillNat);
+    if (!r.inINatet && Math.abs(r.langd - langd) < 0.4) break;
+  }
+  return svar;
+}
+
+function sla(p, typ) {
+  const langd = Math.min(1, Math.abs(p.malZ) / BASLINJE);
+  let grader = 22 + langd * 17;                   // korta bollar går lågt, långa går högt
+  grader -= 7 * Math.abs(boll.z) / BASLINJE;      // lite lägre längst bakifrån, så att bollen syns
+  if (typ === "serve") grader = 50;
+  Object.assign(boll, sikta(p.malX, p.malZ, grader, p.riktning));
+  boll.spar.length = 0;
+  senastSlog = p;
+  duellSlag++;
+
+  // racketen sträcks mot bollen
+  const dx = boll.x - p.x, dy = boll.y - 1.38, dz = boll.z - p.z;
+  const l = Math.hypot(dx, dy, dz) || 1;
+  p.traff = [dx * p.riktning / l, dy / l, dz * p.riktning / l];
+  p.harTraffat = true;
+  p.slagTimer = INST.slagTid * 0.6;
+
+  raknaUtBanan();
+  if (p === du) {   // får datorn springa långt missar den oftare
+    const lopning = Math.hypot(boll.slagPunkt.x - datorn.x, boll.slagPunkt.z - datorn.z);
+    datornMissar = Math.random() < INST.datornMissChans + INST.datornMissSpring * lopning;
+  }
+}
+
+// Tittar in i framtiden: var landar bollen, och var kan man slå den?
+function raknaUtBanan() {
+  const b = { ...boll };
+  let t = 0;
+  boll.slagPunkt = null;
+  while (b.y > 0 && t < 8) {
+    flyttaBoll(b, 1 / 120);
+    t += 1 / 120;
+    if (!boll.slagPunkt && b.vy < 0 && b.y < 1.9 && b.z * boll.vz > 0) {
+      boll.slagPunkt = { x: b.x, z: b.z, tid: tid + t, start: tid };
+    }
+  }
+  boll.landar = { x: b.x, z: b.z, tid: tid + t, start: tid };
+  if (!boll.slagPunkt) boll.slagPunkt = boll.landar;
+}
+
+function arInne(x, z) { return Math.abs(x) <= SIDLINJE + 0.03 && Math.abs(z) <= BASLINJE + 0.03; }
+
+function uppdateraBoll(dt) {
+  boll.spar.push({ x: boll.x, y: boll.y, z: boll.z });
+  if (boll.spar.length > 12) boll.spar.shift();
+  for (let i = 0; i < 4; i++) {
+    const forra = boll.z;
+    flyttaBoll(boll, dt / 4);
+    // träffade nätet?
+    if (!boll.natFel && forra * boll.z <= 0 && forra !== boll.z &&
+        boll.y < NAT_TOPP && Math.abs(boll.x) < SIDLINJE + 0.1) {
+      boll.natFel = true;
+      boll.z = Math.sign(forra) * 0.06;
+      boll.vz *= -0.12;
+      boll.vx *= 0.3;
+      boll.landar = null;
+    }
+    // landade på golvet?
+    if (boll.y <= 0.06) {
+      boll.y = 0.06;
+      boll.iLuften = false;
+      bollLandade();
+      return;
+    }
+  }
+}
+
+// =====================================================================
+//  POÄNG OCH SPELETS LÄGEN
+// =====================================================================
+let lage = "serve";        // "serve", "spel", "paus" eller "slut"
+let servare = du;
+let senastSlog = null;
+let poang = { du: 0, datorn: 0 };
+let pausTid = 0;
+let serveTimer = 0;
+let datornMissar = false;
+let duellSlag = 0;
+let langstaDuell = 0;
+let meddelande = "";
+
+function serva(p) {
+  lage = "spel";
+  meddelande = "";
+  boll.iLuften = true;
+  boll.natFel = false;
+  duellSlag = 0;
+  sla(p, "serve");
+}
+
+function bollLandade() {
+  let vinnare;
+  if (boll.natFel) {
+    vinnare = motstandare(senastSlog);
+    meddelande = "I nätet!";
+  } else if (arInne(boll.x, boll.z)) {
+    vinnare = boll.z < 0 ? datorn : du;
+    meddelande = vinnare !== senastSlog ? "För kort!" : "";
+  } else {
+    vinnare = motstandare(senastSlog);
+    meddelande = "Ute!";
+  }
+  if (vinnare === du) poang.du++; else poang.datorn++;
+  langstaDuell = Math.max(langstaDuell, duellSlag);
+  meddelande = (meddelande + " Poäng till " + (vinnare === du ? "dig!" : "datorn!")).trim();
+  servare = vinnare;
+
+  const a = poang.du, b = poang.datorn;
+  if ((Math.max(a, b) >= INST.vinstPoang && Math.abs(a - b) >= 2) || a === 30 || b === 30) {
+    lage = "slut";
+    meddelande = (a > b ? "Du vann" : "Datorn vann") + " med " + a + "–" + b + "!";
+  } else {
+    lage = "paus";
+    pausTid = 1.5;
+  }
+}
+
+function startaServe() {
+  lage = "serve";
+  du.x = 0; du.z = -4;
+  datorn.x = 0; datorn.z = 4;
+  du.laddar = false;
+  boll.landar = null;
+  boll.iLuften = false;
+  boll.spar.length = 0;
+  serveTimer = 1.2;
+  meddelande = servare === du ? "Din serve: håll in " + (pekskarm ? "SLÅ" : "MELLANSLAG") + " och släpp" : "";
+}
+
+function nyMatch() {
+  poang = { du: 0, datorn: 0 };
+  langstaDuell = 0;
+  duellSlag = 0;
+  servare = du;
+  startaServe();
+}
+
+// =====================================================================
+//  DATORNS HJÄRNA
+// =====================================================================
+function valjDatornsMal() {
+  // åt sidan: ofta dit du inte står, annars var som helst
+  let x = (Math.random() * 2 - 1) * 2.3;
+  if (Math.random() < INST.datornSiktar) x = (du.x > 0 ? -1 : 1) * (1.2 + Math.random() * 1.2);
+  let z = -(4.3 + Math.random() * 1.9);                                   // lyra
+  if (Math.random() < 0.28) z = -(1.1 + Math.random() * 0.8);             // dropp
+  else if (Math.random() < INST.datornUteChans) z = -(BASLINJE + 0.5);    // för långt
+  return { x, z };
+}
+
+function datornTanker(dt) {
+  const p = datorn;
+  let malX = 0, malZ = 3.7;    // viloläge, mitt på sin planhalva
+
+  if (lage === "serve" && servare === p) {
+    malZ = 4;
+    serveTimer -= dt;
+    if (serveTimer <= 0) {
+      p.malX = (Math.random() * 2 - 1) * 1.8;
+      p.malZ = -(4 + Math.random() * 1.8);
+      serva(p);
+    }
+  }
+
+  // går bollen ut låter datorn den gå
+  const minBoll = lage === "spel" && boll.iLuften && senastSlog === du && !boll.natFel &&
+                  boll.landar && boll.landar.z > 0 && arInne(boll.landar.x, boll.landar.z);
+  if (minBoll) {
+    malX = boll.slagPunkt.x - (datornMissar ? 1.9 * (Math.sign(boll.slagPunkt.x - p.x) || 1) : 0);
+    malZ = boll.slagPunkt.z + 0.3;
+  }
+
+  const dx = malX - p.x, dz = malZ - p.z, avstand = Math.hypot(dx, dz);
+  const fart = Math.min(INST.datornFart, avstand / dt);
+  if (avstand > 0.03) flytta(p, dx / avstand * fart, dz / avstand * fart, dt);
+  else flytta(p, 0, 0, dt);
+
+  if (minBoll && !datornMissar && p.slagTimer <= 0 && boll.y < 2.3 && iTraffzon(p)) {
+    const mal = valjDatornsMal();
+    svinga(p, mal.x, mal.z);
+  }
+}
+
+// =====================================================================
+//  UPPDATERA ALLT, VARJE BILDRUTA
+// =====================================================================
+function uppdatera(dt) {
+  tid += dt;
+
+  // du
+  const s = styrning();
+  let fart = lage === "slut" ? 0 : INST.spelarFart;
+  if (du.laddar) {
+    du.hallTid += dt;
+    du.laddning = laddKurva(du.hallTid);
+    du.sikteX += (siktning() * INST.siktBredd - du.sikteX) * Math.min(1, dt * 18);
+    // Står du redan rätt? Då går du bara långsamt, så att du kan sikta utan att springa bort.
+    if (lage === "serve") fart = 0;
+    else if (bollTillDig() && Math.hypot(boll.slagPunkt.x - du.x, boll.slagPunkt.z - du.z) < 0.9) fart *= INST.siktFart;
+  }
+  flytta(du, s.x * fart, s.z * fart, dt);
+
+  datornTanker(dt);
+  for (const p of [du, datorn]) if (p.slagTimer > 0) p.slagTimer -= dt;
+
+  if (lage === "serve") {              // servaren håller i bollen
+    boll.x = servare.x - 0.35 * servare.riktning;
+    boll.y = 1.1;
+    boll.z = servare.z + 0.45 * servare.riktning;
+    boll.vx = boll.vz = 0;
+    boll.vy = -1;
+  }
+  if (lage === "spel") {
+    kollaTraff(du);
+    kollaTraff(datorn);
+    uppdateraBoll(dt);
+  }
+  if (lage === "paus") {
+    pausTid -= dt;
+    if (pausTid <= 0) startaServe();
+  }
+}
+
+function bollTillDig() {
+  return lage === "spel" && boll.iLuften && senastSlog === datorn && !boll.natFel && boll.landar;
+}
+
+// =====================================================================
+//  RITA HALLEN (en gång, sedan sparas bilden)
+// =====================================================================
+function yta(c, farg, ...horn) {
+  c.fillStyle = farg;
+  c.beginPath();
+  for (const h of horn) { const p = projicera(...h); c.lineTo(p.x, p.y); }
+  c.closePath();
+  c.fill();
+}
+
+function golvLinje(c, x0, z0, x1, z1) {
+  const b = 0.03;                      // halva linjens bredd
+  if (x0 === x1) yta(c, "#fff", [x0 - b, 0, z0], [x0 + b, 0, z0], [x0 + b, 0, z1], [x0 - b, 0, z1]);
+  else yta(c, "#fff", [x0, 0, z0 - b], [x1, 0, z0 - b], [x1, 0, z0 + b], [x0, 0, z0 + b]);
+}
+
+function ritaHall(c) {
+  const VAGG = 10.5;                   // hur långt bort väggen är
+  const fot = projicera(0, 0, VAGG);
+
+  // vägg och golv
+  const vagg = c.createLinearGradient(0, 0, 0, Math.max(1, fot.y));
+  vagg.addColorStop(0, "#182338");
+  vagg.addColorStop(1, "#33496a");
+  c.fillStyle = vagg;
+  c.fillRect(0, 0, bredd, hojd);
+  const golv = c.createLinearGradient(0, fot.y, 0, hojd);
+  golv.addColorStop(0, "#7a4a2b");
+  golv.addColorStop(1, "#b27443");
+  c.fillStyle = golv;
+  c.fillRect(0, fot.y, bredd, hojd - fot.y);
+
+  // brädor i golvet
+  c.strokeStyle = "rgba(60,30,10,0.28)";
+  c.lineWidth = 1;
+  for (let x = -24; x <= 24; x += 0.8) {
+    const a = projicera(x, 0, VAGG), b = projicera(x, 0, -12);
+    c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
+  }
+
+  // publiken på läktaren
+  const trojor = ["#ff5d8f", "#ffb627", "#4fc3f7", "#e8edf3", "#66bb6a", "#b388ff"];
+  const hy = ["#f2c9a0", "#d9a074", "#8d5a3a", "#f7d9bd"];
+  let slump = 7;
+  const nasta = () => (slump = (slump * 16807) % 2147483647) / 2147483647;
+  for (let rad = 3; rad >= 0; rad--) {
+    const h = 1 + rad * 0.75, z = VAGG + rad * 0.8;
+    yta(c, rad % 2 ? "#22314b" : "#283a58", [-26, 0, z], [26, 0, z], [26, h, z], [-26, h, z]);
+    for (let x = -20 + (rad % 2) * 0.4; x < 20; x += 0.8) {
+      if (nasta() < 0.18) continue;    // en tom stol
+      const p = projicera(x + nasta() * 0.2, h + 0.1, z);
+      c.fillStyle = trojor[Math.floor(nasta() * trojor.length)];
+      c.beginPath(); c.ellipse(p.x, p.y, 0.27 * p.s, 0.32 * p.s, 0, 0, 7); c.fill();
+      c.fillStyle = hy[Math.floor(nasta() * hy.length)];
+      c.beginPath(); c.arc(p.x, p.y - 0.42 * p.s, 0.16 * p.s, 0, 7); c.fill();
+    }
+  }
+  // mörkare publik, så att bollen syns bättre
+  c.fillStyle = "rgba(20,28,46,0.5)";
+  c.fillRect(0, 0, bredd, fot.y);
+
+  // skylten framför läktaren
+  yta(c, "#1b2740", [-26, 0, VAGG - 0.1], [26, 0, VAGG - 0.1], [26, 0.95, VAGG - 0.1], [-26, 0.95, VAGG - 0.1]);
+  const skylt = projicera(0, 0.25, VAGG - 0.1);
+  c.fillStyle = "#ffb627";
+  c.textAlign = "center";
+  c.font = "bold " + 0.62 * skylt.s + "px system-ui, sans-serif";
+  for (let i = -2; i <= 2; i++) c.fillText("BADMINTON 3D", skylt.x + i * 6.6 * skylt.s, skylt.y);
+
+  // mattan och linjerna
+  yta(c, "#1f5e43", [-4.1, 0, -8], [4.1, 0, -8], [4.1, 0, 8], [-4.1, 0, 8]);
+  yta(c, "#2e7d5b", [-SIDLINJE, 0, -BASLINJE], [SIDLINJE, 0, -BASLINJE], [SIDLINJE, 0, BASLINJE], [-SIDLINJE, 0, BASLINJE]);
+  for (const sida of [-1, 1]) {
+    golvLinje(c, sida * SIDLINJE, -BASLINJE, sida * SIDLINJE, BASLINJE);
+    golvLinje(c, -SIDLINJE, sida * BASLINJE, SIDLINJE, sida * BASLINJE);
+    golvLinje(c, -SIDLINJE, sida * SERVE_LINJE, SIDLINJE, sida * SERVE_LINJE);
+    golvLinje(c, 0, sida * SERVE_LINJE, 0, sida * BASLINJE);
+  }
+}
+
+// =====================================================================
+//  RITA DET SOM RÖR SIG
+// =====================================================================
+function ring(x, z, radie, farg, tjocklek, fyll) {
+  const p = projicera(x, 0, z);
+  const platt = (projicera(x, 0, z - radie).y - projicera(x, 0, z + radie).y) / 2;
+  ctx.beginPath();
+  ctx.ellipse(p.x, p.y, radie * p.s, platt, 0, 0, Math.PI * 2);
+  if (fyll) { ctx.fillStyle = farg; ctx.fill(); }
+  else { ctx.strokeStyle = farg; ctx.lineWidth = tjocklek; ctx.stroke(); }
+}
+
+// Ringen på golvet visar var bollen landar. Den yttre ringen krymper,
+// och när den når den inre är bollen lagom att slå.
+function ritaLandning() {
+  if (lage !== "spel" || !boll.iLuften || !boll.landar || boll.natFel) return;
+  const { x, z } = boll.landar;
+  if (senastSlog === du) { ring(x, z, 0.3, "rgba(255,255,255,0.5)", 2); return; }
+  const inne = arInne(x, z);
+  const farg = !inne ? "#ff4d4d" : iTraffzon(du) ? "#b6ff5c" : "#ffb627";
+  const kvar = Math.max(0, (boll.slagPunkt.tid - tid) / (boll.slagPunkt.tid - boll.slagPunkt.start));
+  ctx.globalAlpha = 0.25;
+  ring(x, z, 0.42, farg, 0, true);
+  ctx.globalAlpha = 1;
+  ring(x, z, 0.42, farg, 3);
+  if (inne && kvar > 0) {
+    ctx.globalAlpha = 0.7;
+    ring(x, z, 0.42 + kvar * 1.5, farg, 2);
+    ctx.globalAlpha = 1;
+  }
+  if (!inne) {
+    const p = projicera(x, 0, z);
+    text("UTE", p.x, p.y + 5 * ui, 15, "#fff");
+  }
+}
+
+function ritaNat() {
+  const a = projicera(-SIDLINJE, NAT_TOPP, 0), b = projicera(SIDLINJE, NAT_TOPP, 0);
+  const c = projicera(-SIDLINJE, 0.76, 0), golv = projicera(-SIDLINJE, 0, 0);
+  ctx.fillStyle = "rgba(10,20,30,0.22)";
+  ctx.fillRect(a.x, a.y, b.x - a.x, c.y - a.y);
+  ctx.strokeStyle = "rgba(255,255,255,0.33)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let i = 0; i <= 40; i++) {
+    const x = a.x + (b.x - a.x) * i / 40;
+    ctx.moveTo(x, a.y); ctx.lineTo(x, c.y);
+  }
+  for (let i = 1; i <= 6; i++) {
+    const y = a.y + (c.y - a.y) * i / 6;
+    ctx.moveTo(a.x, y); ctx.lineTo(b.x, y);
+  }
+  ctx.stroke();
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(a.x, a.y - 0.03 * a.s, b.x - a.x, 0.08 * a.s);
+  ctx.fillStyle = "#d9d9d9";
+  for (const p of [a, b]) ctx.fillRect(p.x - 0.04 * a.s, a.y - 0.05 * a.s, 0.08 * a.s, golv.y - a.y + 0.05 * a.s);
+}
+
+function streck(farg, tjocklek, ...punkter) {
+  ctx.strokeStyle = farg;
+  ctx.lineWidth = tjocklek;
+  ctx.beginPath();
+  for (const p of punkter) ctx.lineTo(p.x, p.y);
+  ctx.stroke();
+}
+
+function blanda(a, b, t) { return a.map((v, i) => v + (b[i] - v) * t); }
+
+// Åt vilket håll pekar racketen? [åt höger, uppåt, framåt] sett från spelaren
+function racketRiktning(p) {
+  const vila = [0.45, 0.45, 0.6], bak = [0.35, 0.65, -0.65], efter = [-0.35, -0.35, 0.8];
+  if (p.slagTimer > 0) {
+    const t = 1 - p.slagTimer / INST.slagTid;
+    const traff = p.traff || [0.15, 0.9, 0.45];
+    return t < 0.4 ? blanda(bak, traff, t / 0.4) : blanda(traff, efter, (t - 0.4) / 0.6);
+  }
+  return p.laddar ? blanda(vila, bak, Math.min(1, p.hallTid / 0.15)) : vila;
+}
+
+function ritaSpelare(p) {
+  const r = p.riktning;
+  const m = projicera(p.x, 0.9, p.z).s;                       // pixlar per meter här
+  const punkt = (hoger, upp, fram) => projicera(p.x + hoger * r, upp, p.z + fram * r);
+  const fart = Math.hypot(p.vx, p.vz), spring = Math.min(1, fart / 3);
+  const studs = Math.abs(Math.sin(p.steg)) * 0.06 * spring;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  // ben som springer åt det håll spelaren rör sig
+  const hx = fart > 0.1 ? p.vx / fart : 0, hz = fart > 0.1 ? p.vz / fart : 0;
+  for (const sida of [-1, 1]) {
+    const svang = Math.sin(p.steg) * sida * 0.38 * spring;
+    const lyft = Math.max(0, Math.cos(p.steg) * sida) * 0.2 * spring;
+    const hoft = punkt(sida * 0.1, 0.88 + studs, 0);
+    const kna = projicera(p.x + sida * r * 0.15 + hx * svang * 0.6, 0.48 + lyft * 0.6, p.z + hz * svang * 0.6 + r * 0.08);
+    const fot = projicera(p.x + sida * r * 0.19 + hx * svang, 0.07 + lyft, p.z + hz * svang);
+    streck("#f2c9a0", 0.12 * m, kna, fot);
+    streck("#26304a", 0.19 * m, hoft, kna);
+    streck("#fff", 0.13 * m, fot, { x: fot.x + 0.03 * m * sida * r, y: fot.y + 0.01 * m });
+  }
+
+  // arm och racket. Tittar spelaren bort från kameran ska armen ibland ligga bakom kroppen.
+  const d = racketRiktning(p);
+  const langd = Math.hypot(...d);
+  const ut = (avst) => punkt(0.25 + d[0] / langd * avst, 1.38 + studs + d[1] / langd * avst, d[2] / langd * avst);
+  const ritaArm = () => {
+    const axel = ut(0), hand = ut(0.5), hals = ut(0.86), huvud = ut(1.03);
+    streck("#f2c9a0", 0.1 * m, axel, hand);
+    streck("#dfe6ea", 0.03 * m, hand, hals);
+    ctx.save();
+    ctx.translate(huvud.x, huvud.y);
+    ctx.rotate(Math.atan2(huvud.y - hals.y, huvud.x - hals.x));
+    ctx.beginPath();
+    ctx.ellipse(0, 0, Math.max(0.1 * m, Math.hypot(huvud.x - hals.x, huvud.y - hals.y)), 0.14 * m, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,255,255,0.28)";
+    ctx.fill();
+    ctx.strokeStyle = "#e53935";
+    ctx.lineWidth = Math.max(1.5, 0.035 * m);
+    ctx.stroke();
+    ctx.restore();
+  };
+  const armBakom = d[2] * r > 0;
+  if (armBakom) ritaArm();
+
+  // kropp, andra armen och huvud
+  streck("#f2c9a0", 0.1 * m, punkt(-0.25, 1.36 + studs, 0), punkt(-0.4, 1.12 + studs, 0.08), punkt(-0.34, 1.05 + studs, 0.32));
+  streck("#26304a", 0.36 * m, punkt(0, 0.92 + studs, 0), punkt(0, 0.96 + studs, 0));
+  streck(p.farg, 0.42 * m, punkt(0, 1.05 + studs, 0), punkt(0, 1.27 + studs, 0));
+  streck(p.farg, 0.17 * m, punkt(-0.23, 1.38 + studs, 0), punkt(0.23, 1.38 + studs, 0));
+  const h = punkt(0, 1.68 + studs, 0), radie = 0.16 * m;
+  ctx.fillStyle = "#f2c9a0";
+  ctx.beginPath(); ctx.arc(h.x, h.y, radie, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#3b2a20";
+  if (r > 0) {                                                // nacken
+    ctx.beginPath(); ctx.arc(h.x, h.y - radie * 0.15, radie, Math.PI * 0.9, Math.PI * 2.1); ctx.fill();
+  } else {                                                    // ansiktet
+    ctx.beginPath(); ctx.arc(h.x, h.y - radie * 0.2, radie, Math.PI, Math.PI * 2); ctx.fill();
+    for (const s of [-1, 1]) {
+      ctx.beginPath(); ctx.arc(h.x + s * radie * 0.38, h.y + radie * 0.2, radie * 0.13, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  streck("#fff", 0.05 * m, { x: h.x - radie * 0.95, y: h.y - radie * 0.2 }, { x: h.x + radie * 0.95, y: h.y - radie * 0.2 });
+  if (!armBakom) ritaArm();
+}
+
+function ritaBoll() {
+  // svansen
+  for (let i = 1; i < boll.spar.length; i++) {
+    const a = projicera(boll.spar[i - 1].x, boll.spar[i - 1].y, boll.spar[i - 1].z);
+    const b = projicera(boll.spar[i].x, boll.spar[i].y, boll.spar[i].z);
+    streck("rgba(255,255,255," + i * 0.03 + ")", 0.1 * b.s, a, b);
+  }
+  // korken pekar alltid i flygriktningen. Bollen ritas större än i verkligheten så att den syns.
+  const f = Math.hypot(boll.vx, boll.vy, boll.vz) || 1, L = 0.36;
+  const kork = projicera(boll.x, boll.y, boll.z);
+  const bak = projicera(boll.x - boll.vx / f * L, boll.y - boll.vy / f * L, boll.z - boll.vz / f * L);
+  const s = Math.max(kork.s, 26);
+  const v = Math.atan2(kork.y - bak.y, kork.x - bak.x);
+  const nx = -Math.sin(v), ny = Math.cos(v), smal = 0.05 * s, bred = 0.15 * s;
+  ctx.fillStyle = "#f7f7f7";
+  ctx.strokeStyle = "#8fa1ab";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(kork.x + nx * smal, kork.y + ny * smal);
+  ctx.lineTo(bak.x + nx * bred, bak.y + ny * bred);
+  ctx.lineTo(bak.x - nx * bred, bak.y - ny * bred);
+  ctx.lineTo(kork.x - nx * smal, kork.y - ny * smal);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(bak.x, bak.y, bred, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#ff5d5d";
+  ctx.beginPath(); ctx.arc(kork.x, kork.y, 0.085 * s, 0, Math.PI * 2); ctx.fill();
+
+  // flyger bollen ovanför skärmen visar en pil var den är
+  if (kork.y < 0) {
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.moveTo(kork.x, 6); ctx.lineTo(kork.x - 10, 22); ctx.lineTo(kork.x + 10, 22);
+    ctx.fill();
+  }
+}
+
+// Skuggan sitter rakt under bollen, och ett tunt streck visar hur högt upp den är.
+function ritaSkuggor() {
+  for (const p of [du, datorn]) ring(p.x, p.z, 0.36, "rgba(0,0,0,0.28)", 0, true);
+  ring(boll.x, boll.z, 0.17, "rgba(0,0,0,0.5)", 0, true);
+  if (boll.iLuften) {
+    streck("rgba(255,255,255,0.22)", 1.5, projicera(boll.x, 0, boll.z), projicera(boll.x, boll.y, boll.z));
+  }
+}
+
+function arLaddning() { return du.laddar && (lage === "spel" || (lage === "serve" && servare === du)); }
+
+function laddFarg() {
+  const zon = gronZon();
+  return du.laddning < zon.fran || du.laddning > zon.till ? "#ff4d4d" : "#ffb627";
+}
+
+// Ringen på datorns sida: hit går bollen om du släpper nu
+function ritaSikte() {
+  if (!arLaddning()) return;
+  const mal = siktePunkt(), farg = laddFarg();
+  const fran = projicera(du.x, 0, du.z), till = projicera(mal.x, 0, mal.z);
+  ctx.setLineDash([7, 8]);
+  streck(farg, 2, fran, till);
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 0.35;
+  ring(mal.x, mal.z, 0.45, farg, 0, true);
+  ctx.globalAlpha = 1;
+  ring(mal.x, mal.z, 0.45, farg, 3);
+}
+
+// Mätaren ovanför huvudet: gult = bra, rött = för kort eller för långt
+function ritaMatare() {
+  if (!arLaddning()) return;
+  const B = 110 * ui, H = 11 * ui, zon = gronZon(), p = projicera(du.x, 2.35, du.z);
+  const x = Math.max(6, Math.min(bredd - B - 6, p.x - B / 2)), y = p.y - H;
+  const fran = Math.max(0, zon.fran), till = Math.min(1, zon.till);
+  ctx.fillStyle = "rgba(0,0,0,0.65)";
+  ctx.fillRect(x - 2, y - 2, B + 4, H + 4);
+  ctx.fillStyle = "rgba(255,77,77,0.45)";
+  ctx.fillRect(x, y, B * fran, H);
+  ctx.fillRect(x + B * till, y, B * (1 - till), H);
+  ctx.fillStyle = laddFarg();
+  ctx.fillRect(x, y, B * du.laddning, H);
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(x + B * fran - 1, y - 2, 2, H + 4);
+  ctx.fillRect(x + B * till - 1, y - 2, 2, H + 4);
+}
+
+function text(t, x, y, storlek, farg, justering = "center") {
+  ctx.font = "bold " + storlek * ui + "px system-ui, sans-serif";
+  ctx.textAlign = justering;
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 4 * ui;
+  ctx.strokeStyle = "rgba(0,0,0,0.55)";
+  ctx.strokeText(t, x, y);
+  ctx.fillStyle = farg;
+  ctx.fillText(t, x, y);
+}
+
+function ritaPoang() {
+  const x = bredd / 2, y = 10;
+  ctx.fillStyle = "rgba(0,0,0,0.5)";
+  ctx.beginPath();
+  ctx.rect(x - 118 * ui, y, 236 * ui, (duellSlag > 1 ? 68 : 46) * ui);
+  ctx.fill();
+  text(poang.du, x - 32 * ui, y + 34 * ui, 30, du.farg);
+  text("–", x, y + 33 * ui, 26, "#fff");
+  text(poang.datorn, x + 32 * ui, y + 34 * ui, 30, datorn.farg);
+  text("DU", x - 78 * ui, y + 29 * ui, 14, du.farg);
+  text("DATORN", x + 77 * ui, y + 29 * ui, 13, datorn.farg);
+  if (duellSlag > 1) text("Bollduell: " + duellSlag + "   Längsta: " + Math.max(langstaDuell, duellSlag), x, y + 60 * ui, 13, "#e8edf3");
+}
+
+function ritaMeddelande() {
+  if (!meddelande) return;
+  const storlek = Math.min(28, (bredd - 24) / ui / (meddelande.length * 0.56)); // lång text får plats
+  const y = projicera(0, 0, -5.3).y;         // nedanför spelaren, så att bollen syns
+  text(meddelande, bredd / 2, y, storlek, "#fff");
+  if (lage === "slut") {
+    text(pekskarm ? "Tryck på SLÅ för en ny match" : "Tryck ENTER för en ny match", bredd / 2, y + 34 * ui, 18, "#fff");
+  } else if (lage === "serve" && !du.laddar) {
+    text("Styr åt sidan när du släpper, så går bollen dit", bredd / 2, y + 28 * ui, 15, "#e8edf3");
+  }
+}
+
+function rita() {
+  ctx.drawImage(bakgrund, 0, 0, bredd, hojd);
+  ritaSkuggor();
+  ritaLandning();
+  ritaSikte();
+  // det som är längst bort ritas först
+  const saker = [
+    { z: datorn.z, rita: () => ritaSpelare(datorn) },
+    { z: 0, rita: ritaNat },
+    { z: du.z, rita: () => ritaSpelare(du) },
+    { z: boll.z, rita: ritaBoll },
+  ].sort((a, b) => b.z - a.z);
+  for (const sak of saker) sak.rita();
+  ritaMatare();
+  ritaPoang();
+  ritaMeddelande();
+}
+
+// =====================================================================
+//  STYRSPAK OCH KNAPP PÅ SKÄRMEN
+// =====================================================================
+const spakBild = document.getElementById("spak");
+const spakKnopp = document.getElementById("spakKnopp");
+const spakYta = document.getElementById("spakYta");
+const kSla = document.getElementById("kSla");
+const SPAK_RADIE = 46;
+
+function visaSpak() {
+  spakBild.style.left = spak.bottenX + "px";
+  spakBild.style.top = spak.bottenY + "px";
+  spakKnopp.style.transform = "translate(" + spak.x * SPAK_RADIE + "px," + spak.y * SPAK_RADIE + "px)";
+}
+function spakTillbaka() {
+  spak.id = null;
+  spak.x = spak.y = 0;
+  spak.bottenX = 92;
+  spak.bottenY = hojd - 88;
+  visaSpak();
+}
+spakYta.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  if (spak.id !== null) return;
+  try { spakYta.setPointerCapture(e.pointerId); } catch (fel) {}
+  spak.id = e.pointerId;
+  spak.bottenX = e.clientX;            // spaken hamnar där man sätter fingret
+  spak.bottenY = e.clientY;
+  visaSpak();
+});
+spakYta.addEventListener("pointermove", (e) => {
+  if (e.pointerId !== spak.id) return;
+  const dx = (e.clientX - spak.bottenX) / SPAK_RADIE, dy = (e.clientY - spak.bottenY) / SPAK_RADIE;
+  const l = Math.hypot(dx, dy);
+  const drag = l < 0.15 ? 0 : Math.min(1, l) / l;   // små darrningar räknas inte
+  spak.x = dx * drag;
+  spak.y = dy * drag;
+  visaSpak();
+});
+for (const h of ["pointerup", "pointercancel"]) {
+  spakYta.addEventListener(h, (e) => { if (e.pointerId === spak.id) spakTillbaka(); });
+}
+
+// SLÅ: håll in för att ladda, släpp för att slå
+kSla.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  try { kSla.setPointerCapture(e.pointerId); } catch (fel) {} // fingret får glida utanför knappen
+  kSla.classList.add("tryckt");
+  if (lage === "slut") nyMatch(); else laddaSlag();
+});
+kSla.addEventListener("pointerup", () => { kSla.classList.remove("tryckt"); slappSlag(); });
+kSla.addEventListener("pointercancel", () => { kSla.classList.remove("tryckt"); du.laddar = false; });
+addEventListener("contextmenu", (e) => e.preventDefault());
+
+// En dator med pekskärm: visa knapparna så fort någon rör skärmen
+addEventListener("pointerdown", (e) => {
+  if (e.pointerType !== "touch" || pekskarm) return;
+  pekskarm = true;
+  document.body.classList.add("pek");
+  anpassaStorlek();
+});
+
+// =====================================================================
+//  STARTA SPELET
+// =====================================================================
+addEventListener("resize", anpassaStorlek);
+anpassaStorlek();
+nyMatch();
+
+let forraTid = performance.now();
+function loop(nu) {
+  const dt = Math.max(0.001, Math.min((nu - forraTid) / 1000, 1 / 30));
+  forraTid = nu;
+  uppdatera(dt);
+  rita();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// ---------- FULLSKÄRM ----------
+(function () {
+  const knapp = document.getElementById("helskarm");
+  const tips = document.getElementById("helskarmTips");
+  const somApp = matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches || navigator.standalone;
+  const kanHelskarm = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+  const arIphone = /iPhone|iPod/.test(navigator.userAgent);
+  if (somApp || (!kanHelskarm && !arIphone)) { knapp.style.display = "none"; return; }
+
+  knapp.addEventListener("click", async () => {
+    knapp.blur();                      // annars trycker mellanslag på knappen igen
+    if (!kanHelskarm) { tips.style.display = "flex"; return; }
+    try {
+      if (document.fullscreenElement || document.webkitFullscreenElement) {
+        (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      } else {
+        const el = document.documentElement;
+        await (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
+      }
+    } catch (e) {}
+  });
+  tips.addEventListener("click", () => { tips.style.display = "none"; });
+  const byt = () => {
+    knapp.textContent = (document.fullscreenElement || document.webkitFullscreenElement) ? "✕" : "⛶";
+  };
+  document.addEventListener("fullscreenchange", byt);
+  document.addEventListener("webkitfullscreenchange", byt);
+})();
+</script>
+</body>
+</html>
