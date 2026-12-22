@@ -150,6 +150,7 @@ const INST = {
   datornUteChans: 0.06,   // chansen att datorn slår för långt
   datornSiktar: 0.35,      // hur ofta datorn siktar dit du inte står
   vinstPoang: 5,          // hur många poäng ett set går till (man måste vinna med två)
+  maxPoang: 11,           // här tar setet slut även med bara en poängs marginal (11–10)
   vinstSet: 2,            // hur många set man måste vinna (2 = bäst av tre)
 };
 
@@ -740,7 +741,8 @@ function bollLandade() {
   const a = poang.du, b = poang.datorn;
   lage = "paus";
   pausTid = 1.5;
-  if (Math.max(a, b) >= INST.vinstPoang && Math.abs(a - b) >= 2) setetArSlut(vinnare);
+  const hogst = Math.max(a, b);
+  if ((hogst >= INST.vinstPoang && Math.abs(a - b) >= 2) || hogst >= INST.maxPoang) setetArSlut(vinnare);
 }
 
 function setetArSlut(vinnare) {

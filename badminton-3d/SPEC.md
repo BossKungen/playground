@@ -52,7 +52,7 @@ Slå när bollen är precis utom räckhåll, så kastar sig spelaren. Räddninge
 
 ## Regler
 - Bäst av tre set. Den som först vinner två set vinner matchen.
-- Varje set går till 5, och man måste vinna med två poäng. Det finns inget tak, så ett set kan sluta till exempel 8–6.
+- Varje set går till 5, och man måste vinna med två poäng. Vid 10–10 vinner den som tar nästa poäng, så ett set kan sluta 11–10.
 - Prickarna under namnen visar hur många set man har vunnit.
 - Den som vann bollen servar, och den som vann setet servar först i nästa.
 
