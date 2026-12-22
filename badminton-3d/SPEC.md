@@ -1,0 +1,68 @@
+# Badminton 3D – spec
+
+## Idén i en mening
+Badminton sett snett bakifrån, där man kan slå åt sidan och inte bara långt och kort.
+
+Det vanliga badmintonspelet finns kvar i `badminton/`.
+
+## Skärm
+- Du ser hela planen snett bakifrån, med din spelare (gul) närmast och datorn (blå) på andra sidan nätet.
+- Fungerar både liggande och stående på mobilen.
+- Hallen, spelarna, nätet och bollen är riktiga 3D-modeller, byggda med kod i `modeller.js` och visade med Three.js (`lib/`, MIT-licens).
+- Knappen **3D/2D** (eller G) byter till den tecknade grafiken i `index.html`. Den används också av sig själv om enheten inte klarar 3D. Regler, styrning och bollens flykt är exakt samma i båda.
+- Spelarnas händer och fötter får en plats, och koden räknar ut hur armbågar och knän böjs. Rörelserna finns i `POSE`.
+- Går spelet trögt sänks skärpan av sig själv, och till sist stängs skuggorna av.
+- Text och mätare ritas med kod ovanpå. Platser räknas i meter: `x` är åt sidan, `y` uppåt och `z` framåt. `projicera()` gör om dem till platser på skärmen.
+
+## Styrning
+| Tangent | På skärmen | Vad händer |
+|---|---|---|
+| ← → ↑ ↓ | Styrspak på vänstra halvan | Spring åt alla håll |
+| Mellanslag | SLÅ | Håll in för att ladda, släpp för att slå |
+| ← → medan man håller in | Spaken åt sidan medan man håller in | Flyttar siktet. Det stannar där man ställer det. |
+| S | SMASH | Smash direkt. Håller man redan in SLÅ går den dit siktet står, annars åt det håll man styr. På skärmen kan man dra fingret från SLÅ till SMASH och släppa. |
+| W | HOPPA | Hoppa. Smashar man i luften blir det en hoppsmash. |
+| M | 🔊 | Ljud av eller på |
+| G | 3D/2D | Byt mellan 3D-modeller och tecknad grafik |
+| Enter | SLÅ | Ny match (när matchen är slut) |
+
+- Mätaren fungerar som i det vanliga spelet: gult är bra, rött är för kort eller för långt.
+- Medan man laddar visar en ring på datorns sida var bollen landar. Den är vit tills mätaren har börjat.
+- Mätaren börjar fyllas först när bollen är nära, så man kan hålla in tidigt och sikta i lugn och ro. Släpper man innan dess händer inget.
+- Medan man siktar springer spelaren själv sista biten till bollen, men bara en kort bit (`egenLopning`).
+
+## Smash
+- Bollen går så brant nedåt som möjligt utan att ta i nätet. Är bollen för låg går den i nät, så smasha när den är hög.
+- **Hoppsmash** är hårdare, når högre bollar och är svårare för datorn.
+
+## Kasta sig
+Slå när bollen är precis utom räckhåll, så kastar sig spelaren. Räddningen går högt, men man ligger kvar en kort stund.
+
+## Ljud och känsla
+- Ljud för slag, smash, nät, golv, kast, jubel och suck. Allt görs med kod, utan ljudfiler.
+- Bilden skakar lite vid din och datorns smash, och publiken hoppar när du vinner en poäng. Det stängs av om enheten är inställd på mindre rörelse.
+
+## Se bollen
+- Skuggan sitter rakt under bollen, och ett tunt streck visar hur högt den är.
+- En ring på golvet visar var bollen landar. En yttre ring krymper mot den, och när de möts är bollen lagom hög att slå.
+- **Gul ring:** spring dit. **Grön:** du når bollen nu.
+- Spelet visar inte i förväg om bollen går ut. Det får man avgöra själv. "Ute!" syns först när bollen har landat.
+- Flyger bollen ovanför skärmen visar en pil var den är.
+
+## Datorn
+- Springer dit bollen kommer, och siktar ofta dit du inte står.
+- Bollen flyger lite långsammare än i verkligheten (`bollTempo`), så att man hinner med.
+- Smashar ofta när den får en hög boll nära nätet, och ibland längre bakifrån.
+- Missar oftare ju längre den måste springa.
+
+## Regler
+- Bäst av tre set. Den som först vinner två set vinner matchen.
+- Varje set går till 5, och man måste vinna med två poäng. Vid 10–10 vinner den som tar nästa poäng, så ett set kan sluta 11–10.
+- Prickarna under namnen visar hur många set man har vunnit.
+- Den som vann bollen servar, och den som vann setet servar först i nästa.
+
+**Serven:** har servaren jämn poäng servar man från sin högra ruta, har man udda poäng från den vänstra. Bollen måste landa i rutan snett över nätet, som lyser gult. Annars går poängen till den andra.
+
+## Idéer för nästa steg
+- Lätt, medel och svår
+- Turnering mot motståndare med olika spelstil
