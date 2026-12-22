@@ -51,10 +51,11 @@ Spela mot datorn.
 |---|---|
 | ← → | Spring |
 | ↑ | Hoppa |
-| Mellanslag | Slå (lyra) |
-| Hoppa + Mellanslag | Smash |
-| Håll ↓ + Mellanslag | Dropp |
+| Mellanslag | Slå. Kort tryck = kort boll, håll in och släpp = lång boll |
+| S | Smash (hoppa först = hårdare) |
 | Enter | Ny match (när matchen är slut) |
+
+På mobil och surfplatta finns knapparna ◀ ▶ HOPPA SMASH SLÅ på skärmen. Slår du när bollen är precis utom räckhåll kastar sig spelaren.
 
 Man spelar till 21, och man måste vinna med två poängs marginal.
 
