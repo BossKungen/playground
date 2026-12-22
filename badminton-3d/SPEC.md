@@ -15,18 +15,27 @@ Det här är en första testversion för att känna på styrningen. Det vanliga 
 |---|---|---|
 | ← → ↑ ↓ | Styrspak på vänstra halvan | Spring åt alla håll |
 | Mellanslag | SLÅ | Håll in för att ladda, släpp för att slå |
-| ← eller → när man släpper | Spaken åt sidan när man släpper | Bollen går åt det hållet. Annars går den mot mitten. |
-| S | SMASH | Smash direkt, utan att ladda. Håll åt sidan för att styra den. |
+| ← → medan man håller in | Spaken åt sidan medan man håller in | Flyttar siktet. Det stannar där man ställer det. |
+| S | SMASH | Smash direkt. Håller man redan in SLÅ går den dit siktet står, annars åt det håll man styr. På skärmen kan man dra fingret från SLÅ till SMASH och släppa. |
 | W | HOPPA | Hoppa. Smashar man i luften blir det en hoppsmash. |
+| M | 🔊 | Ljud av eller på |
 | Enter | SLÅ | Ny match (när matchen är slut) |
 
 - Mätaren fungerar som i det vanliga spelet: gult är bra, rött är för kort eller för långt.
-- Medan man laddar visar en ring på datorns sida var bollen landar.
-- Står man redan rätt när man laddar går spelaren långsamt, så att man kan sikta utan att springa bort från bollen.
+- Medan man laddar visar en ring på datorns sida var bollen landar. Den är vit tills mätaren har börjat.
+- Mätaren börjar fyllas först när bollen är nära, så man kan hålla in tidigt och sikta i lugn och ro. Släpper man innan dess händer inget.
+- Medan man siktar springer spelaren själv sista biten till bollen, men bara en kort bit (`egenLopning`).
 
 ## Smash
 - Bollen går så brant nedåt som möjligt utan att ta i nätet. Är bollen för låg går den i nät, så smasha när den är hög.
 - **Hoppsmash** är hårdare, når högre bollar och är svårare för datorn.
+
+## Kasta sig
+Slå när bollen är precis utom räckhåll, så kastar sig spelaren. Räddningen går högt, men man ligger kvar en kort stund.
+
+## Ljud och känsla
+- Ljud för slag, smash, nät, golv, kast, jubel och suck. Allt görs med kod, utan ljudfiler.
+- Bilden skakar lite vid din och datorns smash, och publiken hoppar när du vinner en poäng. Det stängs av om enheten är inställd på mindre rörelse.
 
 ## Se bollen
 - Skuggan sitter rakt under bollen, och ett tunt streck visar hur högt den är.
@@ -38,6 +47,7 @@ Det här är en första testversion för att känna på styrningen. Det vanliga 
 ## Datorn
 - Springer dit bollen kommer, och siktar ofta dit du inte står.
 - Bollen flyger lite långsammare än i verkligheten (`bollTempo`), så att man hinner med.
+- Smashar ofta när den får en hög boll nära nätet, och ibland längre bakifrån.
 - Missar oftare ju längre den måste springa.
 
 ## Regler
@@ -46,7 +56,5 @@ Samma som i det vanliga spelet: till 21 med två poängs marginal, högst 30. De
 **Serven:** har servaren jämn poäng servar man från sin högra ruta, har man udda poäng från den vänstra. Bollen måste landa i rutan snett över nätet, som lyser gult. Annars går poängen till den andra.
 
 ## Kvar att bygga, om styrningen känns bra
-- Att kasta sig, från det vanliga spelet
-- Att datorn också kan smasha
-- Smartare dator och svårighetsgrader
-- Ljud
+- Lätt, medel och svår
+- Turnering mot motståndare med olika spelstil

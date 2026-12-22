@@ -84,9 +84,10 @@ Badminton sett snett bakifrån, där man kan slå åt sidan. Se `badminton-3d/SP
 |---|---|
 | ← → ↑ ↓ | Spring |
 | Mellanslag | Håll in och släpp för att slå. Längre tryck = längre boll |
-| ← eller → när du slår | Bollen går åt det hållet |
+| ← → medan du håller in | Sikta åt sidan |
 | S | Smash |
 | W | Hoppa (hoppa först = hårdare smash) |
+| M | Ljud av eller på |
 
 På mobil och surfplatta finns en styrspak till vänster och knapparna HOPPA SMASH SLÅ till höger.
 
