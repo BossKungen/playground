@@ -78,3 +78,11 @@ Slå när bollen är precis utom räckhåll, så kastar sig spelaren. Räddninge
 - Smasharna är lite långsammare än mot datorn (`kompisSmash`).
 - Skärmarna pratar **direkt** med varandra (WebRTC via PeerJS) och har en **reservväg** via öppna meddelandetjänster (MQTT: EMQX och HiveMQ). Reservvägen behövs när nätverket stoppar den direkta. Tjänsterna är gratis och öppna, så inget annat än platser, slag, poäng och de låsta namnen skickas, och de har inga garantier.
 - Allt om detta finns i `kompis.js`.
+
+## Repriser
+- Datorn väljer vinkel efter vad som hände: hoppsmash som vann poängen från sidan vid nätet, räddning lågt vid golvet, lång bollduell (minst 15 slag) med en kamera som åker med bollen, och matchboll från sidan och sedan bakom vinnaren.
+- Vanliga poäng får ingen repris, och bara matchbollen kan ge repris direkt efter en annan repris.
+- Ett tryck, Enter, mellanslag, S eller Esc hoppar över. Repriserna stängs av i menyn (☰).
+- Mot en kompis ser båda samma repris, och den hoppas över när båda har tryckt. Den som har stängt av repriserna väntar tills kompisen är klar, högst 20 sekunder.
+- Ingen kameraknapp under spelet. Med den tecknade grafiken visas reprisen från den vanliga vinkeln.
+- Allt om detta finns i `repris.js`.
