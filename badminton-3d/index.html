@@ -678,7 +678,7 @@ function valjDatornsMal() {
   if (Math.random() < INST.datornSiktar) x = (du.x > 0 ? -1 : 1) * (1.2 + Math.random() * 1.2);
   let z = -(4.3 + Math.random() * 1.9);                                   // lyra
   if (Math.random() < 0.28) z = -(1.1 + Math.random() * 0.8);             // dropp
-  else if (Math.random() < INST.datornUteChans) z = -(BASLINJE + 0.5);    // för långt
+  else if (Math.random() < INST.datornUteChans) z = -(BASLINJE + 0.15 + Math.random() * 0.6); // för långt, ibland bara lite
   return { x, z };
 }
 
