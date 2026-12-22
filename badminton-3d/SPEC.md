@@ -30,10 +30,13 @@ Det här är en första testversion för att känna på styrningen. Det vanliga 
 
 ## Datorn
 - Springer dit bollen kommer, och siktar ofta dit du inte står.
+- Bollen flyger lite långsammare än i verkligheten (`bollTempo`), så att man hinner med.
 - Missar oftare ju längre den måste springa.
 
 ## Regler
 Samma som i det vanliga spelet: till 21 med två poängs marginal, högst 30. Den som vann bollen servar.
+
+**Serven:** har servaren jämn poäng servar man från sin högra ruta, har man udda poäng från den vänstra. Bollen måste landa i rutan snett över nätet, som lyser gult. Annars går poängen till den andra.
 
 ## Kvar att bygga, om styrningen känns bra
 - Smash och att kasta sig, från det vanliga spelet

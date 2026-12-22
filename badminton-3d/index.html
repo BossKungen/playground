@@ -111,21 +111,22 @@
 const INST = {
   gravitation: 10,        // hur hårt fjäderbollen dras nedåt
   luftmotstand: 0.14,     // högre = bollen bromsar in mer (som en riktig fjäderboll)
+  bollTempo: 0.82,        // 1 = verklig fart, lägre = bollen flyger i slow motion
   spelarFart: 5.6,        // hur snabbt du springer
   siktFart: 0.3,          // hur mycket av farten man har kvar när man står rätt och siktar
-  rackvidd: 1.4,          // hur långt bort du når bollen
-  slagTid: 0.3,           // hur länge ett racketslag pågår
+  rackvidd: 1.6,          // hur långt bort du når bollen
+  slagTid: 0.42,          // hur länge ett racketslag pågår (högre = man får slå tidigare)
   laddTillNat: 0.18,      // tid att ladda tills bollen når över nätet, längst bak
   laddTillLang: 0.25,     // tid därefter tills slaget är riktigt långt
-  laddMarginal: 0.45,     // hur länge ett långt slag "väntar" innan det blir för långt
+  laddMarginal: 0.9,      // hur länge ett långt slag "väntar" innan det blir för långt
   slagLangd: 14.4,        // hur långt bollen går när mätaren är full
   siktBredd: 2.45,        // hur långt åt sidan man kan slå, räknat från mitten
-  datornFart: 2.9,        // högre = snabbare och svårare motståndare
+  datornFart: 2.5,        // högre = snabbare och svårare motståndare
   datornRackvidd: 1.1,    // hur långt bort datorn når bollen
   datornMissChans: 0.03,  // chansen att datorn missar när den står rätt (0.03 = 3 %)
   datornMissSpring: 0.035, // så mycket ökar chansen för varje meter den måste springa
   datornUteChans: 0.06,   // chansen att datorn slår för långt
-  datornSiktar: 0.5,      // hur ofta datorn siktar dit du inte står
+  datornSiktar: 0.35,      // hur ofta datorn siktar dit du inte står
   vinstPoang: 21,         // hur många poäng man spelar till
 };
 
@@ -274,8 +275,12 @@ function motstandare(p) { return p === du ? datorn : du; }
 function flytta(p, vx, vz, dt) {
   const gammalX = p.x, gammalZ = p.z;
   p.x = Math.max(-SIDLINJE - 0.7, Math.min(SIDLINJE + 0.7, p.x + vx * dt));
+  if (lage === "serve") {                         // stanna i din ruta tills serven är slagen
+    const sida = servare === p ? serveSida() : -serveSida();
+    p.x = sida * Math.max(0.2, Math.min(SIDLINJE, p.x * sida));
+  }
   let fram = -(p.z + vz * dt) * p.riktning;      // avstånd från nätet
-  const narmast = lage === "serve" && servare === p ? SERVE_LINJE + 0.15 : 0.45;
+  const narmast = lage === "serve" ? SERVE_LINJE + 0.15 : 0.45;
   fram = Math.max(narmast, Math.min(BASLINJE + 0.8, fram));
   p.z = -fram * p.riktning;
   p.vx = (p.x - gammalX) / dt;
@@ -313,13 +318,21 @@ function laddaSlag() {
   du.laddar = true;
   du.laddning = 0;
   du.hallTid = 0;
-  du.sikteX = 0;
+  du.sikteX = sikteMal();
+}
+
+// Vart går bollen i sidled med det man styr just nu?
+// Vid serve siktar man bara inom rutan snett över.
+function sikteMal() {
+  if (lage === "serve") return -serveSida() * SIDLINJE / 2 + siktning() * 1.15;
+  return siktning() * INST.siktBredd;
 }
 
 // Hur mycket måste mätaren fyllas för att bollen ska gå över nätet men ändå hamna inne?
 function gronZon() {
+  const kortast = lage === "serve" ? SERVE_LINJE + 0.2 : 0.55;   // en serve måste över servelinjen
   return {
-    fran: (0.55 - du.z) / INST.slagLangd,
+    fran: (kortast - du.z) / INST.slagLangd,
     till: (BASLINJE - 0.3 - du.z) / INST.slagLangd,
   };
 }
@@ -349,7 +362,7 @@ function laddKurva(tid) {
 function siktePunkt() {
   const zon = gronZon();
   let z = du.z + du.laddning * INST.slagLangd;
-  if (du.laddning < zon.fran) z = Math.min(z, 0.15);                      // för kort
+  if (du.laddning < zon.fran) z = Math.min(z, lage === "serve" ? SERVE_LINJE - 0.25 : 0.15); // för kort
   else if (du.laddning > zon.till) z = Math.max(z, BASLINJE + 0.4);       // för långt
   else z = Math.max(z, 0.55);
   return { x: du.sikteX, z };
@@ -460,16 +473,17 @@ function raknaUtBanan() {
     flyttaBoll(b, 1 / 120);
     t += 1 / 120;
     if (!boll.slagPunkt && b.vy < 0 && b.y < 1.9 && b.z * boll.vz > 0) {
-      boll.slagPunkt = { x: b.x, z: b.z, tid: tid + t, start: tid };
+      boll.slagPunkt = { x: b.x, z: b.z, tid: tid + t / INST.bollTempo, start: tid };
     }
   }
-  boll.landar = { x: b.x, z: b.z, tid: tid + t, start: tid };
+  boll.landar = { x: b.x, z: b.z, tid: tid + t / INST.bollTempo, start: tid };
   if (!boll.slagPunkt) boll.slagPunkt = boll.landar;
 }
 
 function arInne(x, z) { return Math.abs(x) <= SIDLINJE + 0.03 && Math.abs(z) <= BASLINJE + 0.03; }
 
 function uppdateraBoll(dt) {
+  dt *= INST.bollTempo;
   boll.spar.push({ x: boll.x, y: boll.y, z: boll.z });
   if (boll.spar.length > 12) boll.spar.shift();
   for (let i = 0; i < 4; i++) {
@@ -508,6 +522,21 @@ let duellSlag = 0;
 let langstaDuell = 0;
 let meddelande = "";
 
+// Jämn poäng: man servar från sin högra ruta. Udda poäng: från den vänstra.
+// Svaret är +1 (höger på skärmen) eller -1 (vänster på skärmen).
+function serveSida() {
+  const antal = servare === du ? poang.du : poang.datorn;
+  return (antal % 2 === 0 ? 1 : -1) * servare.riktning;
+}
+
+// Serven måste landa i rutan snett över nätet.
+function iServeRutan(x, z) {
+  return arInne(x, z) && z * servare.riktning >= SERVE_LINJE - 0.03 && x * -serveSida() >= -0.03;
+}
+
+// Får bollen landa här? En serve har en egen ruta, andra slag har hela planen.
+function arGiltig(x, z) { return duellSlag === 1 ? iServeRutan(x, z) : arInne(x, z); }
+
 function serva(p) {
   lage = "spel";
   meddelande = "";
@@ -522,6 +551,9 @@ function bollLandade() {
   if (boll.natFel) {
     vinnare = motstandare(senastSlog);
     meddelande = "I nätet!";
+  } else if (duellSlag === 1 && !iServeRutan(boll.x, boll.z)) {
+    vinnare = motstandare(senastSlog);
+    meddelande = "Utanför serverutan!";
   } else if (arInne(boll.x, boll.z)) {
     vinnare = boll.z < 0 ? datorn : du;
     meddelande = vinnare !== senastSlog ? "För kort!" : "";
@@ -546,14 +578,16 @@ function bollLandade() {
 
 function startaServe() {
   lage = "serve";
-  du.x = 0; du.z = -4;
-  datorn.x = 0; datorn.z = 4;
+  // servaren och mottagaren står snett mitt emot varandra
+  const sida = serveSida();
+  du.x = 1.5 * (servare === du ? sida : -sida); du.z = -4;
+  datorn.x = 1.5 * (servare === datorn ? sida : -sida); datorn.z = 4;
   du.laddar = false;
   boll.landar = null;
   boll.iLuften = false;
   boll.spar.length = 0;
   serveTimer = 1.2;
-  meddelande = servare === du ? "Din serve: håll in " + (pekskarm ? "SLÅ" : "MELLANSLAG") + " och släpp" : "";
+  meddelande = servare === du ? "Din serve: håll in " + (pekskarm ? "SLÅ" : "MELLANSLAG") + " och släpp" : "Datorn servar";
 }
 
 function nyMatch() {
@@ -581,11 +615,11 @@ function datornTanker(dt) {
   const p = datorn;
   let malX = 0, malZ = 3.7;    // viloläge, mitt på sin planhalva
 
+  if (lage === "serve") { malX = p.x; malZ = 4; }
   if (lage === "serve" && servare === p) {
-    malZ = 4;
     serveTimer -= dt;
     if (serveTimer <= 0) {
-      p.malX = (Math.random() * 2 - 1) * 1.8;
+      p.malX = -serveSida() * (0.5 + Math.random() * 2);
       p.malZ = -(4 + Math.random() * 1.8);
       serva(p);
     }
@@ -593,7 +627,7 @@ function datornTanker(dt) {
 
   // går bollen ut låter datorn den gå
   const minBoll = lage === "spel" && boll.iLuften && senastSlog === du && !boll.natFel &&
-                  boll.landar && boll.landar.z > 0 && arInne(boll.landar.x, boll.landar.z);
+                  boll.landar && boll.landar.z > 0 && arGiltig(boll.landar.x, boll.landar.z);
   if (minBoll) {
     malX = boll.slagPunkt.x - (datornMissar ? 1.9 * (Math.sign(boll.slagPunkt.x - p.x) || 1) : 0);
     malZ = boll.slagPunkt.z + 0.3;
@@ -622,7 +656,7 @@ function uppdatera(dt) {
   if (du.laddar) {
     du.hallTid += dt;
     du.laddning = laddKurva(du.hallTid);
-    du.sikteX += (siktning() * INST.siktBredd - du.sikteX) * Math.min(1, dt * 18);
+    du.sikteX += (sikteMal() - du.sikteX) * Math.min(1, dt * 18);
     // Står du redan rätt? Då går du bara långsamt, så att du kan sikta utan att springa bort.
     if (lage === "serve") fart = 0;
     else if (bollTillDig() && Math.hypot(boll.slagPunkt.x - du.x, boll.slagPunkt.z - du.z) < 0.9) fart *= INST.siktFart;
@@ -753,7 +787,7 @@ function ritaLandning() {
   if (lage !== "spel" || !boll.iLuften || !boll.landar || boll.natFel) return;
   const { x, z } = boll.landar;
   if (senastSlog === du) { ring(x, z, 0.3, "rgba(255,255,255,0.5)", 2); return; }
-  const inne = arInne(x, z);
+  const inne = arGiltig(x, z);
   const farg = !inne ? "#ff4d4d" : iTraffzon(du) ? "#b6ff5c" : "#ffb627";
   const kvar = Math.max(0, (boll.slagPunkt.tid - tid) / (boll.slagPunkt.tid - boll.slagPunkt.start));
   ctx.globalAlpha = 0.25;
@@ -934,6 +968,13 @@ function laddFarg() {
   return du.laddning < zon.fran || du.laddning > zon.till ? "#ff4d4d" : "#ffb627";
 }
 
+// Rutan där serven måste landa lyser gult
+function ritaServeRuta() {
+  if (lage !== "serve") return;
+  const x = -serveSida() * SIDLINJE, r = servare.riktning;
+  yta(ctx, "rgba(255,182,39,0.3)", [0, 0, r * SERVE_LINJE], [x, 0, r * SERVE_LINJE], [x, 0, r * BASLINJE], [0, 0, r * BASLINJE]);
+}
+
 // Ringen på datorns sida: hit går bollen om du släpper nu
 function ritaSikte() {
   if (!arLaddning()) return;
@@ -999,12 +1040,13 @@ function ritaMeddelande() {
   if (lage === "slut") {
     text(pekskarm ? "Tryck på SLÅ för en ny match" : "Tryck ENTER för en ny match", bredd / 2, y + 34 * ui, 18, "#fff");
   } else if (lage === "serve" && !du.laddar) {
-    text("Styr åt sidan när du släpper, så går bollen dit", bredd / 2, y + 28 * ui, 15, "#e8edf3");
+    text(servare === du ? "Bollen måste landa i den gula rutan" : "Du tar emot i den gula rutan", bredd / 2, y + 28 * ui, 15, "#e8edf3");
   }
 }
 
 function rita() {
   ctx.drawImage(bakgrund, 0, 0, bredd, hojd);
+  ritaServeRuta();
   ritaSkuggor();
   ritaLandning();
   ritaSikte();
