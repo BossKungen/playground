@@ -512,8 +512,8 @@
     };
   }
 
-  const modellDu = byggSpelare({ troja: "#f7a81b", trojaMork: "#1d2a4a", shorts: "#1d2a4a", hy: "#efc19a", har: "#4a2c1a", namn: "DU", nummer: "1", skor: "#f7a81b" });
-  const modellDatorn = byggSpelare({ troja: "#2f9fe0", trojaMork: "#0e3a63", shorts: "#f1f4f9", hy: "#b97b50", har: "#17120f", namn: "DATORN", nummer: "2", skor: "#2f9fe0" });
+  let modellDu = byggSpelare({ troja: "#f7a81b", trojaMork: "#1d2a4a", shorts: "#1d2a4a", hy: "#efc19a", har: "#4a2c1a", namn: "DU", nummer: "1", skor: "#f7a81b" });
+  let modellDatorn = byggSpelare({ troja: "#2f9fe0", trojaMork: "#0e3a63", shorts: "#f1f4f9", hy: "#b97b50", har: "#17120f", namn: "DATORN", nummer: "2", skor: "#2f9fe0" });
 
   // ---------- leder ----------
   const UPP = V(0, 1, 0), tQ = new THREE.Quaternion(), tV = V(), tV2 = V(), tM = new THREE.Matrix4();
@@ -572,7 +572,7 @@
     return pa ? { pose: POSE.bak, fart: 12 } : { pose: POSE.redo, fart: 9 };
   }
 
-  let senastVinnare = null;
+  let senastVinnare = null, harBytt = false;
   function stallSpelare(m, p, dt) {
     const r = p.riktning;
     // farten och bollen sedda från spelaren: åt höger och framåt
@@ -741,10 +741,15 @@
   modeller = {
     storlek,
     rita: rita3d,
-    namn(nytt) { modellDatorn.bytNamn(nytt); },
+    // Namnen på tröjorna. Med blaDu = true har du den blå spelaren och motståndaren den gula.
+    lag(blaDu, namn) {
+      if (blaDu !== harBytt) { [modellDu, modellDatorn] = [modellDatorn, modellDu]; harBytt = blaDu; }
+      modellDu.bytNamn("DU"); modellDatorn.bytNamn(namn);
+    },
     visa(pa) { duk.style.display = pa ? "block" : "none"; if (!pa) kamera.x = 0; raknade = langsamma = 0; },
     // till för den som vill titta närmare från konsolen
-    kam, scen, motor, modellDu, modellDatorn,
+    kam, scen, motor,
+    get modellDu() { return modellDu; }, get modellDatorn() { return modellDatorn; },
   };
   storlek();
   visaVy();
