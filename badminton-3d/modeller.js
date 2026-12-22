@@ -197,7 +197,7 @@
   for (let i = -1; i <= 1; i++) stallSkylt([1, 0, 2][i + 1], i * 5.4, -9.4, 0);
   for (const s of [-1, 1]) for (let i = 0; i < 3; i++) stallSkylt(i + (s > 0 ? 1 : 2), s * 7.6, -6 + i * 5.6, -s * Math.PI / 2);
 
-  // tv-apparaterna vid planens hörn visar ställningen
+  // tv-apparaterna vid de bortre hörnen visar ställningen
   const tvBild = bild(512, 288, () => {});
   const tvSkarm = new THREE.MeshBasicMaterial({ map: tvBild, toneMapped: false });
   const tvLada = mat("#0b0e14", 0.45), tvStativ = mat("#2a3242", 0.5, { metalness: 0.4 });
@@ -213,16 +213,10 @@
     g.rotation.y = vrid;
     g.scale.setScalar(storlek);
     scen.add(g);
-    return g;
   }
-  const narTv = [];
-  for (const s of [-1, 1]) {
-    stallTv(s * 4.9, -7.7, -s * 0.18, 1.25);                  // bortre hörnen
-    narTv.push(stallTv(s * 4.75, 5.4, -s * 0.3, 1));          // närmaste hörnen
-  }
+  for (const s of [-1, 1]) stallTv(s * 4.9, -7.7, -s * 0.18, 1.25);
   let tvVisar = "";
   function visaTv() {
-    for (const t of narTv) t.visible = !(pekskarm && Math.min(bredd, hojd) < 500);   // på mobilen ligger knapparna där
     const s = stallning(), nyckel = JSON.stringify(s);
     if (nyckel === tvVisar) return;                           // rita bara om när något har ändrats
     tvVisar = nyckel;
