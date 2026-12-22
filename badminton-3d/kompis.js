@@ -14,7 +14,7 @@
 //  Det enda som skickas är spelet: platser, slag och poäng, och namnen i låst form.
 // =====================================================================
 (function () {
-  const VERSION = 1;               // båda måste ha samma, annars räknar spelen olika
+  const VERSION = 2;               // båda måste ha samma, annars räknar spelen olika
   const SERVRAR = window.TESTSERVRAR || {
     peer: { config: { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun.cloudflare.com:3478" }] } },
     mqtt: ["wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt"],
@@ -71,6 +71,10 @@
 
   $("menyKnapp").onclick = () => { $("menyKnapp").blur(); oppnaMeny(kompis ? "match" : "start"); };
   $("mFortsatt").onclick = $("mTillbaka").onclick = stangMeny;
+  const reprisknappar = meny.querySelectorAll(".reprisknapp");
+  function visaRepris() { for (const k of reprisknappar) k.textContent = "Repriser: " + (repris.pa ? "på" : "av"); }
+  for (const k of reprisknappar) k.onclick = () => { repris.vaxla(); visaRepris(); };
+  visaRepris();
   $("mDatorn").onclick = () => {
     bytMotstandare("Datorn");
     harSpelat = true;
@@ -327,6 +331,7 @@
       utNr = inNr = 0; obekraftade = []; vantande.clear();
       malbild = null; malbildNr = 0; utBild = 0;
       matchNr = 1;
+      repris.nollstall(true);
       senastHort = nu();
       bytMotstandare("Kompisen", !vard);
       kompis = spel;
@@ -348,10 +353,11 @@
     // Kompisens plats, ungefär tjugo gånger i sekunden
     const r2 = (v) => Math.round(v * 1000) / 1000;
     function skickaBild() {
+      const jagNu = repris.riktigDu || du;               // inte den som syns i reprisen
       skicka({
         t: "bild", n: ++utBild, ok: inNr, c: Math.round(nu()), e: ekoTid, h: Math.round(nu() - ekoNar), g: document.hidden,
-        p: [du.x, du.z, du.vx, du.vz, du.y, du.vy, du.kastTimer, du.liggTimer, du.kastX, du.kastZ, du.slagTimer].map(r2),
-        s: du.harTraffat, k: du.slagTyp === "smash",
+        p: [jagNu.x, jagNu.z, jagNu.vx, jagNu.vz, jagNu.y, repris.riktigDu ? 0 : du.vy, jagNu.kastTimer, jagNu.liggTimer, jagNu.kastX, jagNu.kastZ, jagNu.slagTimer].map(r2),
+        s: jagNu.harTraffat, k: jagNu.slagTyp === "smash",
       }, false);
     }
     function taEmotBild(m) {
@@ -364,6 +370,7 @@
       const [x, z, vx, vz, y, vy, kast, ligg, kx, kz, slag] = m.p.map((v) => tal(v, 20));
       malbild = { x: -x, z: -z, vx: -vx, vz: -vz, y: Math.max(0, y), vy };
       malbildNar = nu();
+      if (repris.aktiv) return;
       if (kast > 0 && datorn.kastTimer <= 0) ljud("kast");
       datorn.kastTimer = kast; datorn.liggTimer = ligg;
       datorn.kastX = -kx; datorn.kastZ = -kz;
@@ -387,6 +394,7 @@
         p.slagTyp = ["smash", "raddning", "serve"].includes(m.typ) ? m.typ : "slag";
         p.traff = Array.isArray(m.r) && m.r.length === 3 ? m.r.map((v) => tal(v, 1)) : null;
         p.harTraffat = true;
+        p.hoppslag = m.h === true;
         p.slagTimer = INST.slagTid * 0.6;
         senastSlog = p;
         duellSlag = Math.max(1, Math.round(tal(m.n, 1e5)));
@@ -417,6 +425,7 @@
         skickaNamn();
       },
       namn(m) { if (delad && typeof m.i === "string" && typeof m.d === "string") lasNamn(m); },
+      repris(m) { repris.kompisenKlar(m.n); },
       hejda() { avsluta(datorn.namn + " har lämnat matchen."); },
     };
 
@@ -429,6 +438,7 @@
         const flyg = Math.max(0.3, boll.slagPunkt.tid - tid);
         bollTakt = Math.max(0.7, flyg / (flyg + tur));
       },
+      reprisKlar(n) { handelse({ t: "repris", n }); },
       landade() { handelse({ t: "land", x: boll.x, z: boll.z, nat: boll.natFel }); },
       nyMatch() {
         matchNr++;
@@ -449,6 +459,7 @@
         const vantar = denGomd || tyst > 2500;
         $("vantar").textContent = !vantar ? "" : tyst > 15000 ? datorn.namn + " verkar ha tappat kontakten. Tryck på ☰ för att lämna matchen." :
           denGomd ? datorn.namn + " tittar på något annat. Matchen väntar …" : "Väntar på " + datorn.namn + " …";
+        if (!vantar && repris.vantarPaKompis()) $("vantar").textContent = datorn.namn + " tittar på reprisen …";
         return vantar;
       },
       // för felsökning

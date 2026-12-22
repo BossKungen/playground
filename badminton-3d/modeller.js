@@ -7,6 +7,7 @@
 //  I spelet är z framåt. I Three.js är z bakåt, så här byter z tecken.
 // =====================================================================
 (function () {
+  const iRepris = () => typeof repris !== "undefined" && repris.aktiv;
   if (typeof THREE === "undefined") { ingaModeller(); return; }
 
   const duk = document.createElement("canvas");
@@ -295,6 +296,34 @@
     for (const m of [kroppar, huvuden, frisyrer, armar]) m.instanceMatrix.needsUpdate = true;
   }
 
+  // Bakom din egen sida finns också en läktare. Den syns bara i repriserna, annars står kameran i vägen.
+  const narsida = new THREE.Group();
+  (function () {
+    const v = sak(new THREE.PlaneGeometry(VAGG_X * 2, 12), vaggMat, narsida, false);
+    v.position.set(0, 6, -VAGG_Z);
+    const bakre = publik.map((p, i) => [p, i]).filter(([p]) => p[3] === 0);
+    for (let rad = 0; rad < 6; rad++) {
+      const h = 0.55 + rad * 0.55;
+      sak(new THREE.BoxGeometry(VAGG_X * 2, h, 0.9), rad % 2 ? steg1 : steg2, narsida, false).position.set(0, h / 2, -11 - rad * 0.9);
+    }
+    flyttaPublik(0);
+    const m = new THREE.Matrix4(), f = new THREE.Color();
+    for (const [kalla, per] of [[kroppar, 1], [huvuden, 1], [frisyrer, 1], [armar, 2]]) {
+      const ny = new THREE.InstancedMesh(kalla.geometry, pMat, bakre.length * per);
+      ny.frustumCulled = false;
+      bakre.forEach(([, i], j) => {
+        for (let k = 0; k < per; k++) {
+          kalla.getMatrixAt(i * per + k, m); ny.setMatrixAt(j * per + k, m);
+          kalla.getColorAt(i * per + k, f); ny.setColorAt(j * per + k, f);
+        }
+      });
+      narsida.add(ny);
+    }
+    narsida.rotation.y = Math.PI;
+    narsida.visible = false;
+    scen.add(narsida);
+  })();
+
   // ===================================================================
   //  NÄTET
   // ===================================================================
@@ -376,6 +405,7 @@
 
   function visaMarkeringar() {
     for (const m of [serveruta, landRing, landFyll, krymp, sikteRing, sikteFyll, ...prickar]) m.visible = false;
+    if (iRepris()) { lagg(bollSkugga, boll.x, boll.z); return; }
     if (lage === "serve") lagg(serveruta, -serveSida() * SIDLINJE / 2, servare.riktning * (SERVE_LINJE + BASLINJE) / 2);
 
     if (lage === "spel" && boll.iLuften && boll.landar && !boll.natFel) {
@@ -687,6 +717,7 @@
     for (const k of [-1, 1]) linjedomaren({ sida: k, halva: s }, k * SIDLINJE, s * 8.3, s > 0 ? Math.PI : 0);
   }
 
+  const allaDomare = [huvuddomare, servedomare, ...linjedomare];
   let domslut = null;                                         // vad domarna visar, och hur länge sedan bollen landade
   function domaren() {                                        // körs en gång när bollen har landat
     const s = harBytt ? -1 : 1, x = boll.x * s, z = boll.z * s;
@@ -708,7 +739,7 @@
   function stallDomare(dt) {
     domargrupp.rotation.y = harBytt ? Math.PI : 0;            // samma domare på samma plats, sett från andra sidan
     if (lage !== "paus" && lage !== "slut") domslut = null;
-    for (const d of [huvuddomare, servedomare, ...linjedomare]) {
+    for (const d of allaDomare) {
       const gatt = domslut ? tid - domslut.tid : 0;
       const t = domslut && gatt > (d === huvuddomare ? 0.55 : 0.2) ? domslut.tecken.get(d) || "" : "";
       for (const a of d.armar) {
@@ -829,6 +860,7 @@
   function storlek() {
     motor.setPixelRatio(kvalitet);
     motor.setSize(bredd, hojd, false);
+    kam.near = 1.5;
     kam.aspect = bredd / hojd;
     kam.fov = 2 * Math.atan(hojd / 2 / kamera.skala) * 180 / Math.PI;
     kam.setViewOffset(bredd, hojd, 0, hojd / 2 - kamera.mittY, bredd, hojd);
@@ -855,7 +887,30 @@
     raknade = langsamma = 0;
   }
 
-  let forraTid3d = 0, forraLage = "";
+  // Kameran i repriserna. Den kan stå var som helst och räknar själv ut var saker hamnar på skärmen.
+  const punkt = V();
+  function reprisKamera(dt) {
+    const k = repris.kamera(dt), sidled = bredd / hojd;
+    kam.clearViewOffset();
+    kam.near = 0.2;
+    kam.aspect = sidled;
+    kam.fov = sidled > 1.2 ? 42 : Math.min(72, 2 * Math.atan(Math.tan(0.44) / sidled) * 180 / Math.PI);
+    kam.updateProjectionMatrix();
+    kam.position.set(k.plats[0], k.plats[1], -k.plats[2]);
+    kam.lookAt(k.titta[0], k.titta[1], -k.titta[2]);
+    kam.updateMatrixWorld();
+    // den som sitter precis framför kameran skulle skymma
+    for (const d of allaDomare) { d.rot.getWorldPosition(punkt); d.rot.visible = Math.hypot(punkt.x - kam.position.x, punkt.z - kam.position.z) > 3; }
+  }
+  function projiceraRepris(x, y, z) {
+    punkt.set(x, y, -z).applyMatrix4(kam.matrixWorldInverse);
+    const djup = -punkt.z;
+    if (djup < 0.3) return { x: -9999, y: 100, s: 1 };
+    const s = hojd / 2 / Math.tan(kam.fov * Math.PI / 360) / djup;
+    return { x: bredd / 2 + punkt.x * s, y: hojd / 2 - punkt.y * s, s };
+  }
+
+  let forraTid3d = 0, forraLage = "", iReprisen = false;
   const riktning = V();
   function rita3d() {
     const dt = klamp(tid - forraTid3d, 0, 0.1);
@@ -868,6 +923,8 @@
     const skak = LUGNT ? 0 : skakning;
     kam.position.set(kamera.x + Math.sin(tid * 90) * skak * 0.18, kamera.y + Math.cos(tid * 75) * skak * 0.14, -kamera.z);
     kam.rotation.set(-Math.atan2(kamera.sin, kamera.cos), 0, 0);
+    if (iRepris()) reprisKamera(dt);
+    if (iReprisen !== iRepris()) { iReprisen = iRepris(); narsida.visible = iReprisen; if (!iReprisen) { for (const d of allaDomare) d.rot.visible = true; storlek(); } }
 
     visaTv();
     stallDomare(dt);
@@ -880,7 +937,7 @@
     fjaderboll.position.set(boll.x, Math.max(0.07, boll.y), -boll.z);
     riktning.set(boll.vx, boll.vy, -boll.vz);
     if (riktning.lengthSq() > 0.01) fjaderboll.quaternion.setFromUnitVectors(UPP, riktning.normalize());
-    fjaderboll.scale.setScalar(klamp(34 / projicera(boll.x, boll.y, boll.z).s, 1.1, 2));
+    fjaderboll.scale.setScalar(iReprisen ? 0.8 : klamp(34 / projicera(boll.x, boll.y, boll.z).s, 1.1, 2));
 
     motor.render(scen, kam);
 
@@ -897,6 +954,7 @@
 
   modeller = {
     storlek,
+    projicera: projiceraRepris,
     rita: rita3d,
     // Namnen på tröjorna. Med blaDu = true har du den blå spelaren och motståndaren den gula.
     lag(blaDu, mittNamn, namn) {

@@ -13,6 +13,7 @@ playground/
 │   ├── index.html      ← Badminton 3D: regler, styrning och tecknad grafik
 │   ├── modeller.js     ← hallen och spelarna som 3D-modeller
 │   ├── kompis.js       ← menyn och spelet mot en annan spelare
+│   ├── repris.js       ← repriserna i slow motion
 │   ├── test.html       ← testsida för nyheter i spelet
 │   ├── lib/            ← Three.js, PeerJS och QR-koden (MIT-licens)
 │   └── SPEC.md         ← planen för spelet

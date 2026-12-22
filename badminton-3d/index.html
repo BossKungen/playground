@@ -39,7 +39,7 @@
   /* ---------- mobil och surfplatta ---------- */
   #pek { display: none; }
   body.pek #pek { display: block; }
-  body.pek .hjalp { display: none; }
+  body.pek .hjalp, body.repris .hjalp, body.repris #pek { display: none; }
   /* hela vänstra halvan av skärmen är styrspak, så man behöver inte titta på fingret */
   #spakYta { position: fixed; left: 0; top: 60px; bottom: 0; width: 50%; touch-action: none; }
   #spak {
@@ -167,6 +167,7 @@
       <button id="mFortsatt" class="stor gul">Fortsätt</button>
       <button id="mDatorn" class="stor gul">Spela mot datorn</button>
       <button id="mKompis" class="stor bla">Spela mot en annan spelare</button>
+      <button class="lank reprisknapp"></button>
     </div>
     <div data-sida="kompis">
       <p>Ni spelar på varsin skärm. En startar matchen och den andra går med.</p>
@@ -194,6 +195,7 @@
       <p>Du spelar mot en annan spelare. Matchen fortsätter medan menyn är öppen.</p>
       <button id="mTillbaka" class="stor gul">Fortsätt spela</button>
       <button id="mLamna" class="stor bla">Lämna matchen</button>
+      <button class="lank reprisknapp"></button>
     </div>
     <div data-sida="slut">
       <p id="mSlutText" class="status"></p>
@@ -210,6 +212,7 @@
   <button id="kSla">SLÅ</button>
 </div>
 
+<script src="repris.js"></script>
 <script>
 // =====================================================================
 //  INSTÄLLNINGAR – ändra siffrorna och se vad som händer!
@@ -281,6 +284,7 @@ let bakgrund = null;         // hallen ritas en gång och sparas här
 
 // Ju längre bort något är, desto mindre blir det. "s" är antal pixlar per meter där.
 function projicera(x, y, z) {
+  if (repris.aktiv && modeller && vy === "3d") return modeller.projicera(x, y, z);
   const dy = y - kamera.y, dz = z - kamera.z;
   const djup = dz * kamera.cos - dy * kamera.sin;
   const upp = dy * kamera.cos + dz * kamera.sin;
@@ -684,6 +688,7 @@ function siktaSmash(p, fart) {   // svarar null om det inte går
 function sla(p, typ) {
   p.slagTyp = typ;
   const hoppade = p.y > 0.15;
+  p.hoppslag = hoppade;
   const langd = Math.min(1, Math.abs(p.malZ) / BASLINJE);
   let grader = 22 + langd * 17;                   // korta bollar går lågt, långa går högt
   grader -= 7 * Math.abs(boll.z) / BASLINJE;      // lite lägre längst bakifrån, så att bollen syns
@@ -858,6 +863,7 @@ function bollLandade() {
   pausTid = 1.5;
   const hogst = Math.max(a, b);
   if ((hogst >= INST.vinstPoang && Math.abs(a - b) >= 2) || hogst >= INST.maxPoang) setetArSlut(vinnare);
+  repris.bollenLandade(vinnare);
 }
 
 function setetArSlut(vinnare) {
@@ -900,6 +906,7 @@ function begarNyMatch() {
 }
 
 function nyMatch(forst = du) {
+  repris.nollstall();
   poang = { du: 0, datorn: 0 };
   vunnaSet = { du: 0, datorn: 0 };
   setSiffror = [];
@@ -1110,6 +1117,7 @@ function ring(x, z, radie, farg, tjocklek, fyll) {
 // och när den når den inre är bollen lagom att slå.
 // Ringen säger inte om bollen går ut, det får man avgöra själv.
 function ritaLandning() {
+  if (repris.aktiv) return;
   if (lage !== "spel" || !boll.iLuften || !boll.landar || boll.natFel) return;
   const { x, z } = boll.landar;
   if (senastSlog === du) { ring(x, z, 0.3, "rgba(255,255,255,0.5)", 2); return; }
@@ -1250,7 +1258,7 @@ function ritaSpelare(p) {
 // Svansen efter bollen, strecket ner till golvet och pilen när bollen är ovanför skärmen
 function ritaSvans() {
   if (boll.iLuften) {
-    streck("rgba(255,255,255,0.22)", 1.5, projicera(boll.x, 0, boll.z), projicera(boll.x, boll.y, boll.z));
+    if (!repris.aktiv) streck("rgba(255,255,255,0.22)", 1.5, projicera(boll.x, 0, boll.z), projicera(boll.x, boll.y, boll.z));
   }
   ctx.lineCap = "round";
   for (let i = 1; i < boll.spar.length; i++) {
@@ -1298,7 +1306,7 @@ function ritaSkuggor() {
 }
 
 // Siktet syns så fort bollen är på väg till dig, eller när du servar
-function arLaddning() { return du.laddar && ((lage === "spel" && bollTillDig()) || (lage === "serve" && servare === du)); }
+function arLaddning() { return !repris.aktiv && du.laddar && ((lage === "spel" && bollTillDig()) || (lage === "serve" && servare === du)); }
 
 function laddFarg() {
   const zon = gronZon();
@@ -1361,7 +1369,7 @@ function text(t, x, y, storlek, farg, justering = "center") {
 // Den gula spelaren står först på båda skärmarna.
 function stallning() {
   const kolumner = setSiffror.map((s) => s.split("–"));
-  const settSlut = lage === "slut" || setSlut;                // då är setet redan med bland de klara
+  const settSlut = setSlut || Math.max(vunnaSet.du, vunnaSet.datorn) >= INST.vinstSet;                // då är setet redan med bland de klara
   if (!settSlut) kolumner.push([poang.du, poang.datorn]);
   const rader = [du, datorn].map((p, i) => ({ namn: p.namn, farg: p.farg, tal: kolumner.map((k) => String(k[i])), servar: servare === p && lage !== "slut" }));
   if (kompis && kompis.gast) rader.reverse();
@@ -1379,6 +1387,7 @@ addEventListener("resize", () => setTimeout(placeraTavlan, 50));
 placeraTavlan();
 
 function ritaPoang() {
+  if (repris.aktiv) { repris.rita(); return; }
   const { rader, pagar } = stallning();
   const m = Math.max(ui, 0.95);                               // läsbar även på en liten mobil
   const x = tavlaX, y = tavlaY, rad = 25 * m, kol = 27 * m, antal = rader[0].tal.length;
@@ -1692,7 +1701,10 @@ function loop(nu) {
   forraTid = nu;
   // spelet väntar tills hallen är laddad, när menyn är öppen och när kompisen är borta
   if (vy !== "3d" || modeller) {
-    if (kompis ? kompis.vantar() : menyOppen) tid += dt; else uppdatera(dt);
+    if (kompis ? kompis.vantar() : menyOppen) tid += dt;
+    else if (repris.aktiv) repris.spela(dt);
+    else if (repris.vantarPaKompis()) tid += dt;
+    else { uppdatera(dt); repris.efter(dt); }
   }
   rita();
   requestAnimationFrame(loop);
