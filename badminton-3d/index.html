@@ -856,25 +856,21 @@ function ring(x, z, radie, farg, tjocklek, fyll) {
 
 // Ringen på golvet visar var bollen landar. Den yttre ringen krymper,
 // och när den når den inre är bollen lagom att slå.
+// Ringen säger inte om bollen går ut, det får man avgöra själv.
 function ritaLandning() {
   if (lage !== "spel" || !boll.iLuften || !boll.landar || boll.natFel) return;
   const { x, z } = boll.landar;
   if (senastSlog === du) { ring(x, z, 0.3, "rgba(255,255,255,0.5)", 2); return; }
-  const inne = arGiltig(x, z);
-  const farg = !inne ? "#ff4d4d" : iTraffzon(du) ? "#b6ff5c" : "#ffb627";
+  const farg = iTraffzon(du) ? "#b6ff5c" : "#ffb627";
   const kvar = Math.max(0, (boll.slagPunkt.tid - tid) / (boll.slagPunkt.tid - boll.slagPunkt.start));
   ctx.globalAlpha = 0.25;
   ring(x, z, 0.42, farg, 0, true);
   ctx.globalAlpha = 1;
   ring(x, z, 0.42, farg, 3);
-  if (inne && kvar > 0) {
+  if (kvar > 0) {
     ctx.globalAlpha = 0.7;
     ring(x, z, 0.42 + kvar * 1.5, farg, 2);
     ctx.globalAlpha = 1;
-  }
-  if (!inne) {
-    const p = projicera(x, 0, z);
-    text("UTE", p.x, p.y + 5 * ui, 15, "#fff");
   }
 }
 

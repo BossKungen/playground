@@ -31,7 +31,8 @@ Det här är en första testversion för att känna på styrningen. Det vanliga 
 ## Se bollen
 - Skuggan sitter rakt under bollen, och ett tunt streck visar hur högt den är.
 - En ring på golvet visar var bollen landar. En yttre ring krymper mot den, och när de möts är bollen lagom hög att slå.
-- **Gul ring:** spring dit. **Grön:** du når bollen nu. **Röd:** bollen går ut, låt den gå.
+- **Gul ring:** spring dit. **Grön:** du når bollen nu.
+- Spelet visar inte i förväg om bollen går ut. Det får man avgöra själv. "Ute!" syns först när bollen har landat.
 - Flyger bollen ovanför skärmen visar en pil var den är.
 
 ## Datorn
