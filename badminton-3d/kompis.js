@@ -46,9 +46,13 @@
     meny.classList.remove("oppen");
     if (document.activeElement) document.activeElement.blur();
   }
-  function bytMotstandare(namn) {
+  // Den som startar matchen är gul och den som går med är blå, på båda skärmarna
+  const GUL = du.farg, BLA = datorn.farg;
+  function bytMotstandare(namn, blaDu = false) {
     datorn.namn = namn;
-    if (modeller) modeller.namn(namn.toUpperCase());
+    du.farg = blaDu ? BLA : GUL;
+    datorn.farg = blaDu ? GUL : BLA;
+    if (modeller) modeller.lag(blaDu, namn.toUpperCase());
   }
 
   $("menyKnapp").onclick = () => { $("menyKnapp").blur(); oppnaMeny(kompis ? "match" : "start"); };
@@ -130,6 +134,7 @@
     hamta("lib/peerjs.min.js").then(starta).catch(() => {});
     return {
       oppen: () => linor.size > 0,
+      framme: () => !!peer && peer.open,        // har kontakt med tjänsten som hittar kompisen
       skicka(text) { for (const c of linor) if (c.open) { try { c.send(text); } catch (fel) {} } },
       stang() { stangd = true; clearTimeout(forsok); if (peer) peer.destroy(); },
     };
@@ -276,7 +281,7 @@
       malbild = null; malbildNr = 0; utBild = 0;
       matchNr = 1;
       senastHort = nu();
-      bytMotstandare("Kompisen");
+      bytMotstandare("Kompisen", !vard);
       kompis = spel;
       harSpelat = false;
       nyMatch(vard ? du : datorn);
@@ -402,9 +407,11 @@
         if (varv % 14 === 0 && !vard) skicka({ t: "hej", v: VERSION });
         if (varv % 10 === 0) {
           const lang = nu() - borjan > 12000;
-          if (vard) status(nagon ? "Väntar på din kompis …" : lang ? "Får ingen kontakt med nätet. Kolla att du har internet." : "Kopplar upp …");
+          // Visar vad som fungerar, så att man kan se varför en enhet inte kommer med
+          const lage = lang ? " (Direkt: " + (vagar[0].framme() ? "ja" : "nej") + ", reserv: " + vagar.slice(1).filter((v) => v.oppen()).length + " av " + (vagar.length - 1) + ")" : "";
+          if (vard) status((nagon || vagar[0].framme() ? "Väntar på din kompis …" : lang ? "Får ingen kontakt med nätet. Kolla att du har internet." : "Kopplar upp …") + lage);
           else if (!/olika|redan/.test($("mGastStatus").textContent) && lang) {
-            status(nagon ? "Hittar ingen match med koden " + kod + ". Kolla siffrorna, och att din kompis har kvar koden på skärmen." : "Får ingen kontakt med nätet. Kolla att du har internet.");
+            status((nagon || vagar[0].framme() ? "Hittar ingen match med koden " + kod + ". Kolla siffrorna, och att din kompis har kvar koden på skärmen." : "Får ingen kontakt med nätet. Kolla att du har internet.") + lage);
           }
         }
         return;
