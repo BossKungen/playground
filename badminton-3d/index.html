@@ -63,10 +63,53 @@
   #kHoppa { --h: 104px; --b: 104px; }
   #pek button.tryckt { background: rgba(255, 220, 140, 0.8) !important; }
 
+  /* ---------- menyn ---------- */
+  #vantar {
+    position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 12; max-width: 80vw;
+    background: rgba(10, 16, 30, 0.85); padding: 14px 22px; border-radius: 14px; text-align: center; font-size: 18px; pointer-events: none;
+  }
+  #vantar:empty { display: none; }
+  #meny {
+    position: fixed; inset: 0; z-index: 15; display: none; overflow: auto; touch-action: auto;
+    background: rgba(10, 16, 30, 0.72); padding: 16px; box-sizing: border-box;
+  }
+  #meny.oppen { display: flex; }
+  #meny .ruta {
+    margin: auto; width: min(400px, 100%); box-sizing: border-box; padding: 22px 24px; text-align: center;
+    background: #16213c; border-radius: 18px; box-shadow: 0 12px 50px rgba(0, 0, 0, 0.6);
+  }
+  #meny h1 { margin: 0 0 16px; font-size: 32px; color: #ffb627; }
+  #meny p { margin: 10px 0; font-size: 16px; line-height: 1.4; }
+  #meny [data-sida] { display: none; }
+  #meny [data-sida].visa { display: block; }
+  #meny button { font: bold 17px system-ui, sans-serif; border: none; border-radius: 12px; cursor: pointer; min-height: 48px; padding: 0 18px; }
+  #meny .stor { display: block; width: 100%; min-height: 58px; margin: 12px 0; font-size: 19px; }
+  #meny .gul { background: #ffb627; color: #16213c; }
+  #meny .bla { background: #2f7fd0; color: #fff; }
+  #meny .lank { background: none; color: #a9b8d6; font-weight: normal; }
+  #meny .eller { margin: 18px 0 10px; color: #a9b8d6; font-size: 15px; }
+  #meny form { display: flex; gap: 10px; }
+  #meny input {
+    flex: 1; min-width: 0; border-radius: 12px; border: 2px solid #44526a; background: #0d1424; color: #fff;
+    font: bold 24px system-ui, sans-serif; letter-spacing: 4px; text-align: center; -webkit-user-select: text; user-select: text;
+  }
+  #mQr { position: static; display: inline-block; width: min(220px, 44vh); height: auto; background: #fff; border-radius: 12px; }
+  #mRum { font: bold 46px system-ui, sans-serif; letter-spacing: 8px; color: #ffb627; margin-left: 8px; }
+  #meny .status { color: #cfe0ff; min-height: 1.4em; }
+  @media (max-height: 480px) {                       /* mobil på bredden: koden bredvid texten */
+    #meny .ruta { width: min(620px, 100%); padding: 12px 20px; }
+    #meny h1 { font-size: 24px; margin-bottom: 6px; }
+    #meny .stor { min-height: 48px; margin: 8px 0; }
+    #meny p { margin: 6px 0; font-size: 15px; }
+    #mQr { float: left; margin: 0 18px 6px 0; width: min(200px, 56vh); }
+    #mRum { font-size: 38px; }
+  }
+
   /* ---------- fullskärm ---------- */
   #ljud { top: calc(56px + env(safe-area-inset-top)) !important; font-size: 18px !important; }
   #vy { top: calc(104px + env(safe-area-inset-top)) !important; font-size: 13px !important; font-weight: bold; }
-  #helskarm, #ljud, #vy {
+  #menyKnapp { top: calc(152px + env(safe-area-inset-top)) !important; }
+  #helskarm, #ljud, #vy, #menyKnapp {
     position: fixed; z-index: 20;
     top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right));
     width: 40px; height: 40px; border-radius: 50%; border: none; cursor: pointer;
@@ -105,6 +148,51 @@
   <kbd>←</kbd> <kbd>→</kbd> sikta medan du håller in
 </div>
 
+<button id="menyKnapp" title="Meny">☰</button>
+<div id="vantar" role="status"></div>
+
+<div id="meny">
+  <div class="ruta">
+    <h1>Badminton 3D</h1>
+    <div data-sida="start">
+      <button id="mFortsatt" class="stor gul">Fortsätt</button>
+      <button id="mDatorn" class="stor gul">Spela mot datorn</button>
+      <button id="mKompis" class="stor bla">Spela mot en annan spelare</button>
+    </div>
+    <div data-sida="kompis">
+      <p>Ni spelar på varsin skärm. En startar matchen och den andra går med.</p>
+      <button id="mStarta" class="stor gul">Starta en match</button>
+      <div class="eller">eller gå med i en match</div>
+      <form id="mGaMed">
+        <input id="mKod" inputmode="numeric" maxlength="5" placeholder="12345" autocomplete="off" aria-label="Matchkod">
+        <button class="bla">Gå med</button>
+      </form>
+      <button class="lank" data-till="start">← Tillbaka</button>
+    </div>
+    <div data-sida="vard">
+      <p>Låt din kompis skanna koden med kameran:</p>
+      <canvas id="mQr" width="440" height="440"></canvas>
+      <p>eller öppna Badminton 3D, välja <b>Spela mot en annan spelare</b> och skriva</p>
+      <div id="mRum">·····</div>
+      <p id="mVardStatus" class="status"></p>
+      <button class="lank" data-till="kompis">Avbryt</button>
+    </div>
+    <div data-sida="gast">
+      <p id="mGastStatus" class="status"></p>
+      <button class="lank" data-till="kompis">Avbryt</button>
+    </div>
+    <div data-sida="match">
+      <p>Du spelar mot en annan spelare. Matchen fortsätter medan menyn är öppen.</p>
+      <button id="mTillbaka" class="stor gul">Fortsätt spela</button>
+      <button id="mLamna" class="stor bla">Lämna matchen</button>
+    </div>
+    <div data-sida="slut">
+      <p id="mSlutText" class="status"></p>
+      <button class="stor gul" data-till="start">Till menyn</button>
+    </div>
+  </div>
+</div>
+
 <div id="pek">
   <div id="spakYta"></div>
   <div id="spak"><div id="spakKnopp"></div></div>
@@ -140,6 +228,7 @@ const INST = {
   kastFart: 7.5,          // hur snabbt man flyger när man kastar sig
   kastTid: 0.3,           // hur länge man flyger
   liggTid: 0.5,           // hur länge man ligger kvar efteråt
+  kompisSmash: 0.85,      // mot en kompis är smasharna lite långsammare, så att man hinner försvara sig
   datornSmashFart: 15,    // hur hård datorns smash är
   datornSmashChans: 0.55, // hur ofta datorn smashar en hög boll nära nätet
   datornSmashLangt: 0.12, // samma sak när bollen är längre bak
@@ -260,6 +349,7 @@ function siktning() {
 function tangentNamn(e) { return e.key.length === 1 ? e.key.toLowerCase() : e.key; }
 
 addEventListener("keydown", (e) => {
+  if (menyOppen) return;               // i menyn ska tangenterna fungera som vanligt
   const tangent = tangentNamn(e);
   if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(tangent)) e.preventDefault();
   if (!tangenter[tangent]) {
@@ -268,7 +358,7 @@ addEventListener("keydown", (e) => {
     if (tangent === "w") hoppa(du);
     if (tangent === "m") bytLjud();
     if (tangent === "g") bytVy();
-    if (tangent === "Enter" && lage === "slut") nyMatch();
+    if (tangent === "Enter" && lage === "slut") begarNyMatch();
   }
   tangenter[tangent] = true;
 });
@@ -590,7 +680,8 @@ function sla(p, typ) {
   grader -= 7 * Math.abs(boll.z) / BASLINJE;      // lite lägre längst bakifrån, så att bollen syns
   if (typ === "serve") grader = 50;
   if (typ === "raddning") grader = 50;            // högt, så att man hinner resa sig
-  const fart = p === datorn ? INST.datornSmashFart : hoppade ? INST.hoppSmashFart : INST.smashFart;
+  let fart = p === datorn ? INST.datornSmashFart : hoppade ? INST.hoppSmashFart : INST.smashFart;
+  if (kompis) fart *= INST.kompisSmash;
   let smash = typ === "smash" ? siktaSmash(p, fart) : null;
   if (typ === "smash" && !smash) {
     if (p === du) smash = { vx: 0, vy: -0.05 * fart, vz: fart };   // för låg boll: rakt i nätet
@@ -617,7 +708,9 @@ function sla(p, typ) {
   p.harTraffat = true;
   p.slagTimer = INST.slagTid * 0.6;
 
+  bollTakt = 1;
   raknaUtBanan();
+  if (kompis && p === du) kompis.slog(typ, hoppade);
   if (p === du) {   // får datorn springa långt missar den oftare
     const lopning = Math.hypot(boll.slagPunkt.x - datorn.x, boll.slagPunkt.z - datorn.z);
     let chans = INST.datornMissChans + INST.datornMissSpring * lopning;
@@ -648,7 +741,7 @@ function raknaUtBanan() {
 function arInne(x, z) { return Math.abs(x) <= SIDLINJE + 0.03 && Math.abs(z) <= BASLINJE + 0.03; }
 
 function uppdateraBoll(dt) {
-  dt *= INST.bollTempo;
+  dt *= INST.bollTempo * bollTakt;
   boll.spar.push({ x: boll.x, y: boll.y, z: boll.z });
   if (boll.spar.length > 12) boll.spar.shift();
   for (let i = 0; i < 4; i++) {
@@ -667,8 +760,13 @@ function uppdateraBoll(dt) {
     // landade på golvet?
     if (boll.y <= 0.06) {
       boll.y = 0.06;
+      if (kompis && senastSlog === du) {  // på kompisens sida bestämmer kompisens skärm
+        boll.vx = boll.vz = 0; boll.vy = -0.01;
+        return;
+      }
       boll.iLuften = false;
       bollLandade();
+      if (kompis) kompis.landade();
       return;
     }
   }
@@ -690,6 +788,9 @@ let datornMissar = false;
 let datornVillSmasha = false;
 let duellSlag = 0;
 let langstaDuell = 0;
+let menyOppen = true;
+let kompis = null;         // matchen mot en annan spelare, se kompis.js
+let bollTakt = 1;          // mot en kompis flyger dina bollar lite långsammare, så att nätets fördröjning inte syns
 let meddelande = "";
 let hurra = 0;             // > 0 när publiken hoppar och jublar
 let skakning = 0;          // > 0 när bilden skakar efter en smash
@@ -738,7 +839,7 @@ function bollLandade() {
   }
   if (vinnare === du) poang.du++; else poang.datorn++;
   langstaDuell = Math.max(langstaDuell, duellSlag);
-  meddelande = (meddelande + " Poäng till " + (vinnare === du ? "dig!" : "datorn!")).trim();
+  meddelande = (meddelande + " Poäng till " + (vinnare === du ? "dig!" : datorn.namn.toLowerCase() + "!")).trim();
   servare = vinnare;
   hurra = vinnare === du ? 1.4 : 0;
   ljud(vinnare === du ? "jubel" : "suck");
@@ -754,7 +855,7 @@ function setetArSlut(vinnare) {
   const duVann = vinnare === du;
   if (duVann) vunnaSet.du++; else vunnaSet.datorn++;
   setSiffror.push(poang.du + "–" + poang.datorn);
-  const vem = duVann ? "Du vann " : "Datorn vann ";
+  const vem = duVann ? "Du vann " : datorn.namn + " vann ";
   if (Math.max(vunnaSet.du, vunnaSet.datorn) >= INST.vinstSet) {
     lage = "slut";
     meddelande = vem + "matchen!";
@@ -782,17 +883,21 @@ function startaServe() {
   boll.iLuften = false;
   boll.spar.length = 0;
   serveTimer = 1.2;
-  meddelande = servare === du ? "Din serve: håll in " + (pekskarm ? "SLÅ" : "MELLANSLAG") + " och släpp" : "Datorn servar";
+  meddelande = servare === du ? "Din serve: håll in " + (pekskarm ? "SLÅ" : "MELLANSLAG") + " och släpp" : datorn.namn + " servar";
 }
 
-function nyMatch() {
+function begarNyMatch() {
+  if (kompis) kompis.nyMatch(); else nyMatch();
+}
+
+function nyMatch(forst = du) {
   poang = { du: 0, datorn: 0 };
   vunnaSet = { du: 0, datorn: 0 };
   setSiffror = [];
   setSlut = false;
   langstaDuell = 0;
   duellSlag = 0;
-  servare = du;
+  servare = forst;
   startaServe();
 }
 
@@ -873,7 +978,7 @@ function uppdatera(dt) {
   skakning = Math.max(0, skakning - dt);
   hurra = Math.max(0, hurra - dt);
 
-  datornTanker(dt);
+  if (kompis) kompis.styr(dt); else datornTanker(dt);
   for (const p of [du, datorn]) if (p.slagTimer > 0) p.slagTimer -= dt;
 
   if (lage === "serve") {              // servaren håller i bollen
@@ -886,7 +991,7 @@ function uppdatera(dt) {
   if (lage === "spel") {
     kastaSigOmDetBehovs(du);
     kollaTraff(du);
-    kollaTraff(datorn);
+    if (!kompis) kollaTraff(datorn);     // en kompis avgör själv om hen träffar
     uppdateraBoll(dt);
   }
   if (lage === "paus") {
@@ -1253,7 +1358,7 @@ function ritaPoang() {
   text("–", x, y + 33 * ui, 26, "#fff");
   text(poang.datorn, x + 32 * ui, y + 34 * ui, 30, datorn.farg);
   text("DU", x - 78 * ui, y + 24 * ui, 14, du.farg);
-  text("DATORN", x + 77 * ui, y + 24 * ui, 13, datorn.farg);
+  text(datorn.namn.toUpperCase(), x + 77 * ui, y + 24 * ui, 13, datorn.farg);
   // en prick för varje set man måste vinna, ifylld när man har vunnit det
   for (const [p, antal, mitt] of [[du, vunnaSet.du, x - 78 * ui], [datorn, vunnaSet.datorn, x + 77 * ui]]) {
     for (let i = 0; i < INST.vinstSet; i++) {
@@ -1278,7 +1383,7 @@ function ritaRop() {
 }
 
 function ritaMeddelande() {
-  if (!meddelande) return;
+  if (!meddelande || menyOppen) return;
   const storlek = Math.min(28, (bredd - 24) / ui / (meddelande.length * 0.56)); // lång text får plats
   const y = projicera(0, 0, -5.3).y;         // nedanför spelaren, så att bollen syns
   text(meddelande, bredd / 2, y, storlek, "#fff");
@@ -1501,7 +1606,7 @@ kSla.addEventListener("pointerdown", (e) => {
   e.preventDefault();
   try { kSla.setPointerCapture(e.pointerId); } catch (fel) {} // fingret får glida utanför knappen
   kSla.classList.add("tryckt");
-  if (lage === "slut") nyMatch(); else laddaSlag();
+  if (lage === "slut") begarNyMatch(); else laddaSlag();
 });
 // Drar man fingret till SMASH innan man släpper blir det en smash dit siktet står.
 function overSmash(e) {
@@ -1547,7 +1652,10 @@ let forraTid = performance.now();
 function loop(nu) {
   const dt = Math.max(0.001, Math.min((nu - forraTid) / 1000, 1 / 30));
   forraTid = nu;
-  if (vy !== "3d" || modeller) uppdatera(dt);   // spelet väntar tills hallen är laddad
+  // spelet väntar tills hallen är laddad, när menyn är öppen och när kompisen är borta
+  if (vy !== "3d" || modeller) {
+    if (kompis ? kompis.vantar() : menyOppen) tid += dt; else uppdatera(dt);
+  }
   rita();
   requestAnimationFrame(loop);
 }
@@ -1585,6 +1693,7 @@ requestAnimationFrame(loop);
 <!-- 3D-biblioteket Three.js (MIT-licens) och våra egna modeller -->
 <script src="lib/three.min.js"></script>
 <script src="modeller.js"></script>
+<script src="kompis.js"></script>
 <script>if (!modeller && !modellerKanInte) ingaModeller();</script>
 </body>
 </html>

@@ -67,7 +67,7 @@ Slå när bollen är precis utom räckhåll, så kastar sig spelaren. Räddninge
 - Lätt, medel och svår
 - Turnering mot motståndare med olika spelstil
 
-## Två spelare (testas i `test.html`)
+## Två spelare
 - Menyn frågar om man vill spela mot datorn eller mot en annan spelare. Knappen ☰ öppnar menyn igen.
 - En startar matchen och får en QR-kod och fem siffror. Den andra skannar eller skriver siffrorna. Var och en ser planen från sin egen sida.
 - Man styr sin egen spelare och avgör själv om man träffar. Den som bollen flyger mot avgör var den landar. Dina bollar flyger lite långsammare när nätet är trögt, så att fördröjningen inte syns.
