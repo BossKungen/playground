@@ -51,7 +51,7 @@ Spela mot datorn.
 |---|---|
 | ← → | Spring |
 | ↑ | Hoppa |
-| Mellanslag | Slå. Kort tryck = kort boll, håll in och släpp = lång boll |
+| Mellanslag | Håll in och släpp för att slå. Längre tryck = längre boll, rött = för kort eller för långt |
 | S | Smash (hoppa först = hårdare) |
 | Enter | Ny match (när matchen är slut) |
 
