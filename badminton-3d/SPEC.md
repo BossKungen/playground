@@ -16,11 +16,17 @@ Det här är en första testversion för att känna på styrningen. Det vanliga 
 | ← → ↑ ↓ | Styrspak på vänstra halvan | Spring åt alla håll |
 | Mellanslag | SLÅ | Håll in för att ladda, släpp för att slå |
 | ← eller → när man släpper | Spaken åt sidan när man släpper | Bollen går åt det hållet. Annars går den mot mitten. |
+| S | SMASH | Smash direkt, utan att ladda. Håll åt sidan för att styra den. |
+| W | HOPPA | Hoppa. Smashar man i luften blir det en hoppsmash. |
 | Enter | SLÅ | Ny match (när matchen är slut) |
 
 - Mätaren fungerar som i det vanliga spelet: gult är bra, rött är för kort eller för långt.
 - Medan man laddar visar en ring på datorns sida var bollen landar.
 - Står man redan rätt när man laddar går spelaren långsamt, så att man kan sikta utan att springa bort från bollen.
+
+## Smash
+- Bollen går så brant nedåt som möjligt utan att ta i nätet. Är bollen för låg går den i nät, så smasha när den är hög.
+- **Hoppsmash** är hårdare, når högre bollar och är svårare för datorn.
 
 ## Se bollen
 - Skuggan sitter rakt under bollen, och ett tunt streck visar hur högt den är.
@@ -39,6 +45,7 @@ Samma som i det vanliga spelet: till 21 med två poängs marginal, högst 30. De
 **Serven:** har servaren jämn poäng servar man från sin högra ruta, har man udda poäng från den vänstra. Bollen måste landa i rutan snett över nätet, som lyser gult. Annars går poängen till den andra.
 
 ## Kvar att bygga, om styrningen känns bra
-- Smash och att kasta sig, från det vanliga spelet
+- Att kasta sig, från det vanliga spelet
+- Att datorn också kan smasha
 - Smartare dator och svårighetsgrader
 - Ljud

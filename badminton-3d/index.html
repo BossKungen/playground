@@ -51,14 +51,17 @@
     position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px;
     border-radius: 50%; background: rgba(255, 255, 255, 0.65);
   }
-  #kSla {
-    position: fixed; right: calc(24px + env(safe-area-inset-right)); bottom: calc(28px + env(safe-area-inset-bottom));
-    width: 104px; height: 104px; border-radius: 50%; padding: 0;
-    border: 2px solid rgba(255, 255, 255, 0.6); background: rgba(255, 182, 39, 0.6); color: #fff;
-    font: bold 24px system-ui, sans-serif; touch-action: none;
+  #pek button {
+    position: fixed; right: calc(var(--h) + env(safe-area-inset-right)); bottom: calc(var(--b) + env(safe-area-inset-bottom));
+    width: 70px; height: 70px; border-radius: 50%; padding: 0;
+    border: 2px solid rgba(255, 255, 255, 0.6); background: rgba(0, 0, 0, 0.45); color: #fff;
+    font: bold 14px system-ui, sans-serif; touch-action: none;
     -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
   }
-  #kSla.tryckt { background: rgba(255, 220, 140, 0.8); }
+  #pek #kSla { --h: 20px; --b: 24px; width: 104px; height: 104px; font-size: 24px; background: rgba(255, 182, 39, 0.6); }
+  #kSmash { --h: 132px; --b: 18px; }
+  #kHoppa { --h: 104px; --b: 104px; }
+  #pek button.tryckt { background: rgba(255, 220, 140, 0.8) !important; }
 
   /* ---------- fullskärm ---------- */
   #helskarm {
@@ -94,12 +97,15 @@
 <div class="hjalp">
   <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> spring &nbsp;·&nbsp;
   <kbd>Mellanslag</kbd> håll in och släpp för att slå &nbsp;·&nbsp;
-  håll <kbd>←</kbd> eller <kbd>→</kbd> när du släpper för att slå åt sidan
+  <kbd>S</kbd> smash &nbsp;·&nbsp; <kbd>W</kbd> hoppa &nbsp;·&nbsp;
+  håll <kbd>←</kbd> <kbd>→</kbd> när du slår: åt sidan
 </div>
 
 <div id="pek">
   <div id="spakYta"></div>
   <div id="spak"><div id="spakKnopp"></div></div>
+  <button id="kHoppa">HOPPA</button>
+  <button id="kSmash">SMASH</button>
   <button id="kSla">SLÅ</button>
 </div>
 
@@ -121,6 +127,12 @@ const INST = {
   laddMarginal: 0.9,      // hur länge ett långt slag "väntar" innan det blir för långt
   slagLangd: 14.4,        // hur långt bollen går när mätaren är full
   siktBredd: 2.45,        // hur långt åt sidan man kan slå, räknat från mitten
+  hoppKraft: 3.7,         // hur högt du hoppar
+  hoppGravitation: 9,     // lägre = du svävar längre
+  smashFart: 21,          // hur hård smashen är från marken
+  hoppSmashFart: 29,      // hur hård smashen är när man hoppar
+  datornMissarSmash: 0.35,     // chansen att datorn inte hinner med en smash
+  datornMissarHoppSmash: 0.6,  // samma sak för en hoppsmash
   datornFart: 2.5,        // högre = snabbare och svårare motståndare
   datornRackvidd: 1.1,    // hur långt bort datorn når bollen
   datornMissChans: 0.03,  // chansen att datorn missar när den står rätt (0.03 = 3 %)
@@ -228,17 +240,24 @@ function siktning() {
   return Math.max(-1, Math.min(1, x));
 }
 
+// "S" och "s" ska vara samma tangent
+function tangentNamn(e) { return e.key.length === 1 ? e.key.toLowerCase() : e.key; }
+
 addEventListener("keydown", (e) => {
-  if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(e.key)) e.preventDefault();
-  if (!tangenter[e.key]) {
-    if (e.key === " ") laddaSlag();
-    if (e.key === "Enter" && lage === "slut") nyMatch();
+  const tangent = tangentNamn(e);
+  if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(tangent)) e.preventDefault();
+  if (!tangenter[tangent]) {
+    if (tangent === " ") laddaSlag();
+    if (tangent === "s") smasha();
+    if (tangent === "w") hoppa(du);
+    if (tangent === "Enter" && lage === "slut") nyMatch();
   }
-  tangenter[e.key] = true;
+  tangenter[tangent] = true;
 });
 addEventListener("keyup", (e) => {
-  tangenter[e.key] = false;
-  if (e.key === " ") { e.preventDefault(); slappSlag(); }
+  const tangent = tangentNamn(e);
+  tangenter[tangent] = false;
+  if (tangent === " ") { e.preventDefault(); slappSlag(); }
 });
 // Byter man fönster ska inget fastna nedtryckt
 addEventListener("blur", () => {
@@ -254,9 +273,11 @@ function nySpelare(namn, riktning, farg) {
   return {
     namn, riktning, farg,  // riktning +1 = tittar bort från kameran, -1 = tittar mot den
     x: 0, z: -4 * riktning,
+    y: 0, vy: 0,           // hur högt över golvet, när man hoppar
     vx: 0, vz: 0,
     steg: 0,               // var i löpsteget benen är
     slagTimer: 0,          // > 0 betyder att spelaren håller på att slå
+    slagTyp: "slag",
     harTraffat: false,
     traff: null,           // åt vilket håll racketen sträcktes när den träffade
     malX: 0, malZ: 0,      // var bollen ska landa
@@ -291,12 +312,31 @@ function flytta(p, vx, vz, dt) {
 // Är bollen inom räckhåll för racketen?
 function iTraffzon(p) {
   const rackvidd = p === du ? INST.rackvidd : INST.datornRackvidd;
-  return boll.z * p.riktning < 0 && boll.y > 0.12 && boll.y < 2.75 &&
+  return boll.z * p.riktning < 0 && boll.y > p.y + 0.12 && boll.y < p.y + 2.75 &&
          Math.hypot(boll.x - p.x, boll.z - p.z - 0.25 * p.riktning) < rackvidd;
 }
 
-function svinga(p, malX, malZ) {
+function hoppa(p) {
+  if (p.y === 0 && lage === "spel") p.vy = INST.hoppKraft;
+}
+
+function fysikHopp(p, dt) {
+  if (p.y === 0 && p.vy === 0) return;
+  p.vy -= INST.hoppGravitation * dt;
+  p.y += p.vy * dt;
+  if (p.y <= 0) p.y = p.vy = 0;
+}
+
+// Smash: slår direkt, utan att ladda. Håller man åt sidan går den dit.
+function smasha() {
+  if (lage !== "spel") return;
+  du.laddar = false;
+  svinga(du, siktning() * INST.siktBredd, 0, "smash");
+}
+
+function svinga(p, malX, malZ, typ = "slag") {
   if (p.slagTimer > 0) return;
+  p.slagTyp = typ;
   p.slagTimer = INST.slagTid;
   p.harTraffat = false;
   p.traff = null;
@@ -306,7 +346,7 @@ function svinga(p, malX, malZ) {
 
 function kollaTraff(p) {
   if (p.slagTimer <= 0 || p.harTraffat || senastSlog === p || !boll.iLuften || boll.natFel) return;
-  if (iTraffzon(p)) sla(p, "slag");
+  if (iTraffzon(p)) sla(p, p.slagTyp);
 }
 
 // =====================================================================
@@ -440,18 +480,44 @@ function sikta(malX, malZ, grader, riktning) {
   return svar;
 }
 
+// Smash: så brant nedåt som går utan att ta i nätet.
+// Är bollen för låg finns ingen sådan vinkel, och då går slaget i nät.
+function siktaSmash(p, fart) {
+  const dx = p.malX - boll.x;
+  for (let g = -60; g <= 4; g++) {
+    const vinkel = g * Math.PI / 180;
+    const langd = simulera(boll.y, fart, vinkel, Infinity).langd;
+    if (langd <= Math.abs(dx)) continue;
+    const dz = Math.sqrt(langd * langd - dx * dx);
+    const landarZ = boll.z * p.riktning + dz;     // hur långt bakom nätet bollen landar
+    if (landarZ < 0.5) continue;
+    if (landarZ > BASLINJE - 0.15) break;
+    if (simulera(boll.y, fart, vinkel, langd * Math.abs(boll.z) / dz).inINatet) continue;
+    const framat = Math.cos(vinkel) * fart / langd;
+    return { vx: framat * dx, vy: Math.sin(vinkel) * fart, vz: framat * dz * p.riktning };
+  }
+  return { vx: 0, vy: -0.05 * fart, vz: fart * p.riktning };
+}
+
 function sla(p, typ) {
+  p.slagTyp = typ;
+  const hoppade = p.y > 0.15;
   const langd = Math.min(1, Math.abs(p.malZ) / BASLINJE);
   let grader = 22 + langd * 17;                   // korta bollar går lågt, långa går högt
   grader -= 7 * Math.abs(boll.z) / BASLINJE;      // lite lägre längst bakifrån, så att bollen syns
   if (typ === "serve") grader = 50;
-  Object.assign(boll, sikta(p.malX, p.malZ, grader, p.riktning));
+  if (typ === "smash") {
+    Object.assign(boll, siktaSmash(p, hoppade ? INST.hoppSmashFart : INST.smashFart));
+    rop = { text: hoppade ? "HOPPSMASH!" : "SMASH!", tid: 0.8, x: p.x, y: p.y + 2.5, z: p.z };
+  } else {
+    Object.assign(boll, sikta(p.malX, p.malZ, grader, p.riktning));
+  }
   boll.spar.length = 0;
   senastSlog = p;
   duellSlag++;
 
   // racketen sträcks mot bollen
-  const dx = boll.x - p.x, dy = boll.y - 1.38, dz = boll.z - p.z;
+  const dx = boll.x - p.x, dy = boll.y - p.y - 1.38, dz = boll.z - p.z;
   const l = Math.hypot(dx, dy, dz) || 1;
   p.traff = [dx * p.riktning / l, dy / l, dz * p.riktning / l];
   p.harTraffat = true;
@@ -460,19 +526,22 @@ function sla(p, typ) {
   raknaUtBanan();
   if (p === du) {   // får datorn springa långt missar den oftare
     const lopning = Math.hypot(boll.slagPunkt.x - datorn.x, boll.slagPunkt.z - datorn.z);
-    datornMissar = Math.random() < INST.datornMissChans + INST.datornMissSpring * lopning;
+    let chans = INST.datornMissChans + INST.datornMissSpring * lopning;
+    if (typ === "smash") chans = hoppade ? INST.datornMissarHoppSmash : INST.datornMissarSmash;
+    datornMissar = Math.random() < chans;
   }
 }
 
 // Tittar in i framtiden: var landar bollen, och var kan man slå den?
 function raknaUtBanan() {
   const b = { ...boll };
+  const lagom = senastSlog.slagTyp === "smash" ? 0.9 : 1.9;   // en smash tas lågt
   let t = 0;
   boll.slagPunkt = null;
   while (b.y > 0 && t < 8) {
     flyttaBoll(b, 1 / 120);
     t += 1 / 120;
-    if (!boll.slagPunkt && b.vy < 0 && b.y < 1.9 && b.z * boll.vz > 0) {
+    if (!boll.slagPunkt && b.vy < 0 && b.y < lagom && b.z * boll.vz > 0) {
       boll.slagPunkt = { x: b.x, z: b.z, tid: tid + t / INST.bollTempo, start: tid };
     }
   }
@@ -521,6 +590,7 @@ let datornMissar = false;
 let duellSlag = 0;
 let langstaDuell = 0;
 let meddelande = "";
+let rop = null;            // "SMASH!" som syns en kort stund
 
 // Jämn poäng: man servar från sin högra ruta. Udda poäng: från den vänstra.
 // Svaret är +1 (höger på skärmen) eller -1 (vänster på skärmen).
@@ -582,6 +652,7 @@ function startaServe() {
   const sida = serveSida();
   du.x = 1.5 * (servare === du ? sida : -sida); du.z = -4;
   datorn.x = 1.5 * (servare === datorn ? sida : -sida); datorn.z = 4;
+  du.y = du.vy = 0;
   du.laddar = false;
   boll.landar = null;
   boll.iLuften = false;
@@ -662,6 +733,8 @@ function uppdatera(dt) {
     else if (bollTillDig() && Math.hypot(boll.slagPunkt.x - du.x, boll.slagPunkt.z - du.z) < 0.9) fart *= INST.siktFart;
   }
   flytta(du, s.x * fart, s.z * fart, dt);
+  fysikHopp(du, dt);
+  if (rop && (rop.tid -= dt) <= 0) rop = null;
 
   datornTanker(dt);
   for (const p of [du, datorn]) if (p.slagTimer > 0) p.slagTimer -= dt;
@@ -851,8 +924,8 @@ function racketRiktning(p) {
 
 function ritaSpelare(p) {
   const r = p.riktning;
-  const m = projicera(p.x, 0.9, p.z).s;                       // pixlar per meter här
-  const punkt = (hoger, upp, fram) => projicera(p.x + hoger * r, upp, p.z + fram * r);
+  const m = projicera(p.x, p.y + 0.9, p.z).s;                       // pixlar per meter här
+  const punkt = (hoger, upp, fram) => projicera(p.x + hoger * r, p.y + upp, p.z + fram * r);
   const fart = Math.hypot(p.vx, p.vz), spring = Math.min(1, fart / 3);
   const studs = Math.abs(Math.sin(p.steg)) * 0.06 * spring;
   ctx.lineCap = "round";
@@ -864,8 +937,8 @@ function ritaSpelare(p) {
     const svang = Math.sin(p.steg) * sida * 0.38 * spring;
     const lyft = Math.max(0, Math.cos(p.steg) * sida) * 0.2 * spring;
     const hoft = punkt(sida * 0.1, 0.88 + studs, 0);
-    const kna = projicera(p.x + sida * r * 0.15 + hx * svang * 0.6, 0.48 + lyft * 0.6, p.z + hz * svang * 0.6 + r * 0.08);
-    const fot = projicera(p.x + sida * r * 0.19 + hx * svang, 0.07 + lyft, p.z + hz * svang);
+    const kna = projicera(p.x + sida * r * 0.15 + hx * svang * 0.6, p.y + 0.48 + lyft * 0.6, p.z + hz * svang * 0.6 + r * 0.08);
+    const fot = projicera(p.x + sida * r * 0.19 + hx * svang, p.y + 0.07 + lyft, p.z + hz * svang);
     streck("#f2c9a0", 0.12 * m, kna, fot);
     streck("#26304a", 0.19 * m, hoft, kna);
     streck("#fff", 0.13 * m, fot, { x: fot.x + 0.03 * m * sida * r, y: fot.y + 0.01 * m });
@@ -992,7 +1065,7 @@ function ritaSikte() {
 // Mätaren ovanför huvudet: gult = bra, rött = för kort eller för långt
 function ritaMatare() {
   if (!arLaddning()) return;
-  const B = 110 * ui, H = 11 * ui, zon = gronZon(), p = projicera(du.x, 2.35, du.z);
+  const B = 110 * ui, H = 11 * ui, zon = gronZon(), p = projicera(du.x, du.y + 2.35, du.z);
   const x = Math.max(6, Math.min(bredd - B - 6, p.x - B / 2)), y = p.y - H;
   const fran = Math.max(0, zon.fran), till = Math.min(1, zon.till);
   ctx.fillStyle = "rgba(0,0,0,0.65)";
@@ -1032,6 +1105,14 @@ function ritaPoang() {
   if (duellSlag > 1) text("Bollduell: " + duellSlag + "   Längsta: " + Math.max(langstaDuell, duellSlag), x, y + 60 * ui, 13, "#e8edf3");
 }
 
+function ritaRop() {
+  if (!rop) return;
+  const p = projicera(rop.x, rop.y + (0.8 - rop.tid) * 0.6, rop.z);
+  ctx.globalAlpha = Math.min(1, rop.tid * 3);
+  text(rop.text, p.x, p.y, 24, "#ff7d7d");
+  ctx.globalAlpha = 1;
+}
+
 function ritaMeddelande() {
   if (!meddelande) return;
   const storlek = Math.min(28, (bredd - 24) / ui / (meddelande.length * 0.56)); // lång text får plats
@@ -1059,6 +1140,7 @@ function rita() {
   ].sort((a, b) => b.z - a.z);
   for (const sak of saker) sak.rita();
   ritaMatare();
+  ritaRop();
   ritaPoang();
   ritaMeddelande();
 }
@@ -1115,6 +1197,14 @@ kSla.addEventListener("pointerdown", (e) => {
 });
 kSla.addEventListener("pointerup", () => { kSla.classList.remove("tryckt"); slappSlag(); });
 kSla.addEventListener("pointercancel", () => { kSla.classList.remove("tryckt"); du.laddar = false; });
+// SMASH och HOPPA händer direkt när man trycker
+for (const [id, gor] of [["kSmash", smasha], ["kHoppa", () => hoppa(du)]]) {
+  const knapp = document.getElementById(id);
+  knapp.addEventListener("pointerdown", (e) => { e.preventDefault(); knapp.classList.add("tryckt"); gor(); });
+  for (const h of ["pointerup", "pointercancel", "pointerleave"]) {
+    knapp.addEventListener(h, () => knapp.classList.remove("tryckt"));
+  }
+}
 addEventListener("contextmenu", (e) => e.preventDefault());
 
 // En dator med pekskärm: visa knapparna så fort någon rör skärmen
