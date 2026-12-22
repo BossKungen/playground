@@ -10,7 +10,9 @@ playground/
 │   ├── index.html      ← badmintonspelet
 │   └── SPEC.md         ← planen för spelet
 ├── badminton-3d/
-│   ├── index.html      ← Badminton 3D (testversion)
+│   ├── index.html      ← Badminton 3D (testversion): regler, styrning och tecknad grafik
+│   ├── modeller.js     ← hallen och spelarna som 3D-modeller
+│   ├── lib/            ← Three.js (MIT-licens)
 │   └── SPEC.md         ← planen för spelet
 ├── lunar-lander/
 │   ├── index.html      ← Lunar Lander
@@ -88,6 +90,7 @@ Badminton sett snett bakifrån, där man kan slå åt sidan. Se `badminton-3d/SP
 | S | Smash |
 | W | Hoppa (hoppa först = hårdare smash) |
 | M | Ljud av eller på |
+| G | Byt mellan 3D-modeller och tecknad grafik |
 
 På mobil och surfplatta finns en styrspak till vänster och knapparna HOPPA SMASH SLÅ till höger.
 

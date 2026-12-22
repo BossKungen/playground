@@ -65,7 +65,8 @@
 
   /* ---------- fullskärm ---------- */
   #ljud { top: calc(56px + env(safe-area-inset-top)) !important; font-size: 18px !important; }
-  #helskarm, #ljud {
+  #vy { top: calc(104px + env(safe-area-inset-top)) !important; font-size: 13px !important; font-weight: bold; }
+  #helskarm, #ljud, #vy {
     position: fixed; z-index: 20;
     top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right));
     width: 40px; height: 40px; border-radius: 50%; border: none; cursor: pointer;
@@ -87,6 +88,7 @@
 
 <button id="helskarm" title="Fullskärm">⛶</button>
 <button id="ljud" title="Ljud av eller på (M)">🔊</button>
+<button id="vy" title="Byt mellan 3D-modeller och tecknad grafik (G)">3D</button>
 <div id="helskarmTips">
   <div>
     På iPhone fungerar inte fullskärm direkt i Safari.<br><br>
@@ -174,7 +176,7 @@ document.body.classList.toggle("pek", pekskarm);
 // =====================================================================
 //  KAMERAN – gör om en plats i hallen till en plats på skärmen
 // =====================================================================
-const kamera = { y: 7, z: -14, sin: 0, cos: 1, skala: 1, mittX: 0, mittY: 0 };
+const kamera = { x: 0, y: 7, z: -14, sin: 0, cos: 1, skala: 1, mittX: 0, mittY: 0 };
 let bredd = 0, hojd = 0;     // skärmens storlek
 let ui = 1;                  // hur stor texten ska vara
 let bakgrund = null;         // hallen ritas en gång och sparas här
@@ -185,7 +187,7 @@ function projicera(x, y, z) {
   const djup = dz * kamera.cos - dy * kamera.sin;
   const upp = dy * kamera.cos + dz * kamera.sin;
   const s = kamera.skala / djup;
-  return { x: kamera.mittX + x * s, y: kamera.mittY - upp * s, s };
+  return { x: kamera.mittX + (x - kamera.x) * s, y: kamera.mittY - upp * s, s };
 }
 
 // Ställer kameran så att hela planen syns, oavsett hur skärmen ser ut.
@@ -197,6 +199,7 @@ function anpassaStorlek() {
   canvas.height = Math.round(hojd * tathet);
   ui = Math.max(0.72, Math.min(1.25, Math.min(bredd, hojd) / 560));
 
+  kamera.x = 0;
   const staende = hojd > bredd;
   kamera.y = staende ? 10.5 : 7.4;           // högre upp när mobilen hålls stående
   kamera.z = -14;
@@ -224,6 +227,7 @@ function anpassaStorlek() {
   b.setTransform(tathet, 0, 0, tathet, 0, 0);
   ritaHall(b);
   ctx.setTransform(tathet, 0, 0, tathet, 0, 0);
+  if (modeller) modeller.storlek();
   spakTillbaka();
 }
 
@@ -263,6 +267,7 @@ addEventListener("keydown", (e) => {
     if (tangent === "s") smasha();
     if (tangent === "w") hoppa(du);
     if (tangent === "m") bytLjud();
+    if (tangent === "g") bytVy();
     if (tangent === "Enter" && lage === "slut") nyMatch();
   }
   tangenter[tangent] = true;
@@ -1128,13 +1133,28 @@ function ritaSpelare(p) {
   if (!armBakom) ritaArm();
 }
 
-function ritaBoll() {
-  // svansen
+// Svansen efter bollen, strecket ner till golvet och pilen när bollen är ovanför skärmen
+function ritaSvans() {
+  if (boll.iLuften) {
+    streck("rgba(255,255,255,0.22)", 1.5, projicera(boll.x, 0, boll.z), projicera(boll.x, boll.y, boll.z));
+  }
+  ctx.lineCap = "round";
   for (let i = 1; i < boll.spar.length; i++) {
     const a = projicera(boll.spar[i - 1].x, boll.spar[i - 1].y, boll.spar[i - 1].z);
     const b = projicera(boll.spar[i].x, boll.spar[i].y, boll.spar[i].z);
     streck("rgba(255,255,255," + i * 0.03 + ")", 0.1 * b.s, a, b);
   }
+  const p = projicera(boll.x, boll.y, boll.z);
+  if (p.y < 0) {
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.moveTo(p.x, 6); ctx.lineTo(p.x - 10, 22); ctx.lineTo(p.x + 10, 22);
+    ctx.fill();
+  }
+}
+
+function ritaBoll() {
+  ritaSvans();
   // korken pekar alltid i flygriktningen. Bollen ritas större än i verkligheten så att den syns.
   const f = Math.hypot(boll.vx, boll.vy, boll.vz) || 1, L = 0.36;
   const kork = projicera(boll.x, boll.y, boll.z);
@@ -1155,23 +1175,12 @@ function ritaBoll() {
   ctx.beginPath(); ctx.arc(bak.x, bak.y, bred, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   ctx.fillStyle = "#ff5d5d";
   ctx.beginPath(); ctx.arc(kork.x, kork.y, 0.085 * s, 0, Math.PI * 2); ctx.fill();
-
-  // flyger bollen ovanför skärmen visar en pil var den är
-  if (kork.y < 0) {
-    ctx.fillStyle = "#fff";
-    ctx.beginPath();
-    ctx.moveTo(kork.x, 6); ctx.lineTo(kork.x - 10, 22); ctx.lineTo(kork.x + 10, 22);
-    ctx.fill();
-  }
 }
 
 // Skuggan sitter rakt under bollen, och ett tunt streck visar hur högt upp den är.
 function ritaSkuggor() {
   for (const p of [du, datorn]) ring(p.x, p.z, 0.36, "rgba(0,0,0,0.28)", 0, true);
   ring(boll.x, boll.z, 0.17, "rgba(0,0,0,0.5)", 0, true);
-  if (boll.iLuften) {
-    streck("rgba(255,255,255,0.22)", 1.5, projicera(boll.x, 0, boll.z), projicera(boll.x, boll.y, boll.z));
-  }
 }
 
 // Siktet syns så fort bollen är på väg till dig, eller när du servar
@@ -1309,7 +1318,47 @@ function ritaHurra() {
 
 const LUGNT = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+// ---------- 3D-modeller eller tecknat? ----------
+// modeller.js bygger hallen och spelarna i riktig 3D och lägger sig här när allt är klart.
+// Går det inte (gammal mobil) används den tecknade grafiken i stället.
+let modeller = null;
+let modellerKanInte = false;
+let vy = "3d";
+try { vy = localStorage.getItem("badminton3d-vy") || "3d"; } catch (fel) {}
+
+const kVy = document.getElementById("vy");
+function visaVy() {
+  kVy.textContent = vy === "3d" ? "3D" : "2D";
+  if (modellerKanInte) kVy.style.display = "none";
+  if (modeller) modeller.visa(vy === "3d");
+}
+function bytVy() {
+  if (modellerKanInte) return;
+  vy = vy === "3d" ? "tecknat" : "3d";
+  try { localStorage.setItem("badminton3d-vy", vy); } catch (fel) {}
+  anpassaStorlek();
+  visaVy();
+}
+function ingaModeller() {
+  modeller = null;
+  modellerKanInte = true;
+  vy = "tecknat";
+  anpassaStorlek();
+  visaVy();
+}
+kVy.addEventListener("click", () => { kVy.blur(); bytVy(); });
+
 function rita() {
+  if (vy !== "3d") ritaTecknat();
+  else if (modeller) modeller.rita();
+  else {
+    ctx.fillStyle = "#161d29";
+    ctx.fillRect(0, 0, bredd, hojd);
+    text("Laddar hallen…", bredd / 2, hojd / 2, 20, "#e8edf3");
+  }
+}
+
+function ritaTecknat() {
   ctx.drawImage(bakgrund, 0, 0, bredd, hojd);
   ritaHurra();
   ctx.save();
@@ -1491,13 +1540,14 @@ addEventListener("pointerdown", (e) => {
 // =====================================================================
 addEventListener("resize", anpassaStorlek);
 anpassaStorlek();
+visaVy();
 nyMatch();
 
 let forraTid = performance.now();
 function loop(nu) {
   const dt = Math.max(0.001, Math.min((nu - forraTid) / 1000, 1 / 30));
   forraTid = nu;
-  uppdatera(dt);
+  if (vy !== "3d" || modeller) uppdatera(dt);   // spelet väntar tills hallen är laddad
   rita();
   requestAnimationFrame(loop);
 }
@@ -1532,5 +1582,9 @@ requestAnimationFrame(loop);
   document.addEventListener("webkitfullscreenchange", byt);
 })();
 </script>
+<!-- 3D-biblioteket Three.js (MIT-licens) och våra egna modeller -->
+<script src="lib/three.min.js"></script>
+<script src="modeller.js"></script>
+<script>if (!modeller && !modellerKanInte) ingaModeller();</script>
 </body>
 </html>

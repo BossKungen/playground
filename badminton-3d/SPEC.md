@@ -8,7 +8,11 @@ Det här är en första testversion för att känna på styrningen. Det vanliga 
 ## Skärm
 - Du ser hela planen snett bakifrån, med din spelare (gul) närmast och datorn (blå) på andra sidan nätet.
 - Fungerar både liggande och stående på mobilen.
-- Allt ritas med kod. Platser räknas i meter: `x` är åt sidan, `y` uppåt och `z` framåt. `projicera()` gör om dem till platser på skärmen.
+- Hallen, spelarna, nätet och bollen är riktiga 3D-modeller, byggda med kod i `modeller.js` och visade med Three.js (`lib/`, MIT-licens).
+- Knappen **3D/2D** (eller G) byter till den tecknade grafiken i `index.html`. Den används också av sig själv om enheten inte klarar 3D. Regler, styrning och bollens flykt är exakt samma i båda.
+- Spelarnas händer och fötter får en plats, och koden räknar ut hur armbågar och knän böjs. Rörelserna finns i `POSE`.
+- Går spelet trögt sänks skärpan av sig själv, och till sist stängs skuggorna av.
+- Text och mätare ritas med kod ovanpå. Platser räknas i meter: `x` är åt sidan, `y` uppåt och `z` framåt. `projicera()` gör om dem till platser på skärmen.
 
 ## Styrning
 | Tangent | På skärmen | Vad händer |
@@ -19,6 +23,7 @@ Det här är en första testversion för att känna på styrningen. Det vanliga 
 | S | SMASH | Smash direkt. Håller man redan in SLÅ går den dit siktet står, annars åt det håll man styr. På skärmen kan man dra fingret från SLÅ till SMASH och släppa. |
 | W | HOPPA | Hoppa. Smashar man i luften blir det en hoppsmash. |
 | M | 🔊 | Ljud av eller på |
+| G | 3D/2D | Byt mellan 3D-modeller och tecknad grafik |
 | Enter | SLÅ | Ny match (när matchen är slut) |
 
 - Mätaren fungerar som i det vanliga spelet: gult är bra, rött är för kort eller för långt.
