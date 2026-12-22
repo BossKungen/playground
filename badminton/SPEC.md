@@ -40,6 +40,8 @@ Medan man laddar visar en mätare, en ring på golvet och en pil var bollen komm
 - **Rött i början:** för kort, bollen når inte över nätet. Ju längre bak man står, desto större är det här området.
 - **Rött i slutet:** för långt, bollen går ut. Ju närmare nätet man står, desto större är det här området.
 
+Mätaren går snabbt upp till det gula, saktar in vid ett långt slag och väntar där en stund. Därför är långa slag lättast att träffa rätt.
+
 När datorn smashar räcker ett kort tryck, eftersom bollen är så hård att den studsar tillbaka.
 
 Man träffar bollen om den är inom räckhåll för racketen när man slår.
@@ -84,7 +86,8 @@ Högst upp i koden finns `INST`, där allt viktigt kan ändras:
 | `spelarFart` | Hur snabbt du springer |
 | `hoppKraft` | Hur högt du hoppar |
 | `slagTid` | Hur länge ett racketslag pågår |
-| `laddTid` | Hur lång tid det tar att fylla mätaren |
+| `laddTillNat`, `laddTillLang` | Hur snabbt man laddar till över nätet, och sedan till ett långt slag |
+| `laddMarginal` | Hur länge ett långt slag väntar innan det blir för långt |
 | `slagLangd` | Hur långt bollen går när mätaren är full |
 | `smashFart`, `hoppSmashFart` | Hur hårda smasharna är |
 | `kastFart`, `kastTid` | Hur långt man kommer när man kastar sig |
