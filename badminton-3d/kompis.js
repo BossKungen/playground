@@ -13,14 +13,15 @@
 //     nätverket stoppar den direkta vägen, och är reserv om den bryts.
 //  Det enda som skickas är spelet: platser, slag och poäng, och namnen i låst form.
 // =====================================================================
-(function () {
-  const VERSION = 3;               // båda måste ha samma, annars räknar spelen olika
+const natverk = (function () {
+  const VERSION = 4;               // båda måste ha samma, annars räknar spelen olika
   const SERVRAR = window.TESTSERVRAR || {
     peer: { config: { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun.cloudflare.com:3478" }] } },
     mqtt: ["wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt"],
   };
   const $ = (id) => document.getElementById(id);
   const nu = () => performance.now();
+  const CUP_TYST = 60000;          // i en cup vinner man om motståndaren har varit borta så länge (millisekunder)
   const slumpId = () => Math.random().toString(36).slice(2, 10);
   // Det som kommer från nätet litar vi inte på: bara vanliga tal inom rimliga gränser
   const tal = (v, max) => (Number.isFinite(v) ? Math.max(-max, Math.min(max, v)) : 0);
@@ -29,11 +30,18 @@
   //  MENYN
   // ===================================================================
   const meny = $("meny");
-  let harSpelat = false;
+  let harSpelat = false, sidan = "start";
+  const cupen = () => (typeof cup === "undefined" ? null : cup);      // cup.js laddas efter den här filen
   function visaSida(namn) {
+    sidan = namn;
     for (const d of meny.querySelectorAll("[data-sida]")) d.classList.toggle("visa", d.dataset.sida === namn);
     $("mFortsatt").style.display = harSpelat ? "" : "none";
-    $("mNamnrad").style.display = namn === "slut" || namn === "vard" ? "none" : "";
+    $("mCupFortsatt").style.display = cupen() && cup.kanFortsatta() ? "" : "none";
+    const iCup = !!cupen() && cup.iMatch();
+    $("mNamnrad").style.display = ["start", "kompis", "gast", "cupval", "lobby"].includes(namn) || (namn === "match" && !iCup) ? "" : "none";
+    $("mMatchText").textContent = kompis ? "Du spelar mot " + datorn.namn + ". Matchen fortsätter medan menyn är öppen." : "Matchen väntar medan menyn är öppen.";
+    if (iCup) $("mMatchText").textContent += " Lämnar du matchen vinner " + datorn.namn + ".";
+    meny.classList.toggle("bred", namn === "cup");
   }
   function oppnaMeny(sida) {
     menyOppen = true;
@@ -41,6 +49,7 @@
     for (const t in tangenter) tangenter[t] = false;
     visaSida(sida);
     meny.classList.add("oppen");
+    if (cupen()) cup.rita();
   }
   function stangMeny() {
     menyOppen = false;
@@ -88,7 +97,7 @@
   $("mNamn").onchange = $("mLand").onchange = () => sparaNamn($("mNamn").value, $("mLand").value);
   $("mNamnrad").onsubmit = (e) => { e.preventDefault(); $("mNamn").blur(); };
 
-  $("menyKnapp").onclick = () => { $("menyKnapp").blur(); oppnaMeny(kompis ? "match" : "start"); };
+  $("menyKnapp").onclick = () => { $("menyKnapp").blur(); oppnaMeny((cupen() && cup.sida()) || (kompis ? "match" : "start")); };
   $("mFortsatt").onclick = $("mTillbaka").onclick = stangMeny;
   const reprisknappar = meny.querySelectorAll(".reprisknapp");
   function visaRepris() { for (const k of reprisknappar) k.textContent = "Repriser: " + (repris.pa ? "på" : "av"); }
@@ -111,18 +120,18 @@
     if (kod.length !== 5) { $("mKod").focus(); return; }
     oppnaRum(kod, false);
   };
-  $("mLamna").onclick = () => { if (rum) rum.lamna(); visaSida("start"); };
+  $("mLamna").onclick = () => { if (cupen() && cup.iMatch()) { cup.geUpp(); return; } if (rum) rum.lamna(); visaSida("start"); };
 
-  function status(t) { $("mVardStatus").textContent = $("mGastStatus").textContent = t; }
+  function visaStatus(t) { $("mVardStatus").textContent = $("mGastStatus").textContent = t; }
 
   // QR-koden är en länk till spelet med matchkoden i
-  function ritaQR(kod) {
+  function ritaQR(kod, duk) {
     const adress = new URL(location.href);
     adress.hash = ""; adress.search = "?rum=" + kod;
     const q = qrcode(0, "M");
     q.addData(adress.href);
     q.make();
-    const n = q.getModuleCount(), c = $("mQr"), x = c.getContext("2d");
+    const n = q.getModuleCount(), c = duk, x = c.getContext("2d");
     const ruta = Math.floor(c.width / (n + 6)), marg = Math.floor((c.width - ruta * n) / 2);
     x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
     x.fillStyle = "#000";
@@ -243,13 +252,34 @@
   let rum = null;
   function stangRum() { if (rum) { rum.stang(); rum = null; } }
 
-  function oppnaRum(kod, vard) {
+  // De tre vägarna till dem som har samma kod
+  function vagarna(kod, vard, taEmot) {
+    const amne = "playground-badminton3d/" + kod + "/";
+    return [direktVag(kod, vard, taEmot),
+      ...SERVRAR.mqtt.map((a) => omvag(a, amne + (vard ? "vard" : "gast"), amne + (vard ? "gast" : "vard"), taEmot))];
+  }
+  function stangMatchen() {
+    kompis = null;
+    bollTakt = 1;
     stangRum();
-    visaSida(vard ? "vard" : "gast");
+    bytMotstandare("Datorn");
+    nyMatch();
+  }
+
+  // Namnen låses innan de skickas, eftersom reservvägen är öppen för alla
+  const EC = { name: "ECDH", namedCurve: "P-256" };
+  const tillText = (b) => btoa(String.fromCharCode(...new Uint8Array(b)));
+  const franText = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+
+  // iCup finns när matchen är en del av en cup, och är cupens svar på det som händer
+  function oppnaRum(kod, vard, iCup = null) {
+    stangRum();
+    const status = (t) => { if (iCup) iCup.status(/olika/.test(t) ? t : ""); else visaStatus(t); };
+    if (!iCup) visaSida(vard ? "vard" : "gast");
     status(vard ? "Kopplar upp …" : "Letar efter matchen " + kod + " …");
-    if (vard) {
+    if (vard && !iCup) {
       $("mRum").textContent = kod;
-      hamta("lib/qrcode.js").then(() => ritaQR(kod)).catch(() => { $("mQr").style.display = "none"; });
+      hamta("lib/qrcode.js").then(() => ritaQR(kod, $("mQr"))).catch(() => { $("mQr").style.display = "none"; });
     }
 
     const jag = slumpId();
@@ -291,7 +321,8 @@
         if (den !== m.f) { den = m.f; borjaMatch(); }
         return;
       }
-      if (!vard && m.till === jag && !den) {
+      if (!vard && m.till === jag && m.f !== den && (!den || (iCup && m.t === "valkommen"))) {
+        if (m.t === "cup" && !iCup) { stangRum(); cup.gaMed(kod); return; }           // koden hörde till en cup
         if (m.t === "valkommen") { den = m.f; borjaMatch(); }
         if (m.t === "fullt") status("Det spelar redan två i den matchen.");
         if (m.t === "version") status("Ni har olika versioner av spelet. Ladda om sidan på båda och försök igen.");
@@ -314,9 +345,7 @@
     // ---------- namnen ----------
     // Reservvägen är öppen för alla, så namnen låses med en nyckel som bara de två skärmarna kan räkna ut.
     // Kan webbläsaren inte låsa skickas inget namn, och då står det "Kompisen".
-    const EC = { name: "ECDH", namedCurve: "P-256" }, lasare = window.crypto && crypto.subtle;
-    const tillText = (b) => btoa(String.fromCharCode(...new Uint8Array(b)));
-    const franText = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+    const lasare = window.crypto && crypto.subtle;
     let minNyckel = null, delad = null;
     function bytNycklar() {
       delad = null;
@@ -353,7 +382,7 @@
       matchNr = 1;
       repris.nollstall(true);
       senastHort = nu();
-      bytMotstandare("Kompisen", !vard, "SE");
+      if (iCup) { iCup.borjar(); bytMotstandare(iCup.namn, !vard, iCup.land); } else bytMotstandare("Kompisen", !vard, "SE");
       kompis = spel;
       bytNycklar();
       harSpelat = false;
@@ -361,11 +390,7 @@
       stangMeny();
     }
     function avsluta(text) {
-      kompis = null;
-      bollTakt = 1;
-      stangRum();
-      bytMotstandare("Datorn");
-      nyMatch();
+      stangMatchen();
       if (location.search) try { history.replaceState(null, "", location.pathname); } catch (fel) {}
       if (text) { $("mSlutText").textContent = text; oppnaMeny("slut"); }
     }
@@ -446,7 +471,7 @@
       },
       namn(m) { if (delad && typeof m.i === "string" && typeof m.d === "string") lasNamn(m); },
       repris(m) { repris.kompisenKlar(m.n); },
-      hejda() { avsluta(datorn.namn + " har lämnat matchen."); },
+      hejda() { if (iCup) { if (!iCup.slut()) iCup.lamnade(); } else avsluta(datorn.namn + " har lämnat matchen."); },
     };
 
     // Det här använder spelet i index.html
@@ -476,7 +501,14 @@
       },
       vantar() {
         const tyst = nu() - senastHort;
+        if (iCup && iCup.slut()) { $("vantar").textContent = ""; return false; }      // den andra kan redan ha gått vidare
         const vantar = denGomd || tyst > 2500;
+        if (iCup && tyst > 8000) {                             // i en cup kan man inte vänta hur länge som helst
+          const kvar = Math.ceil((CUP_TYST - tyst) / 1000);
+          $("vantar").textContent = datorn.namn + " har tappat kontakten. Matchen väntar …" + (kvar < 45 ? " Du vinner om " + Math.max(0, kvar) + " sekunder." : "");
+          if (kvar <= 0 && navigator.onLine !== false && vagar.some((v) => v.oppen())) iCup.lamnade();
+          return true;
+        }
         $("vantar").textContent = !vantar ? "" : tyst > 15000 ? datorn.namn + " verkar ha tappat kontakten. Tryck på ☰ för att lämna matchen." :
           denGomd ? datorn.namn + " tittar på något annat. Matchen väntar …" : "Väntar på " + datorn.namn + " …";
         if (!vantar && repris.vantarPaKompis()) $("vantar").textContent = datorn.namn + " tittar på reprisen …";
@@ -504,12 +536,14 @@
         }
         return;
       }
+      if (iCup && !vard && varv % 20 === 0 && nu() - senastHort > 4000) skicka({ t: "hej", v: VERSION });     // den andra kan ha laddat om sidan
       if (vagar[0].oppen() || varv % 2 === 0) skickaBild();       // hälften så ofta på omvägen
       for (const o of obekraftade) if (nu() - o.tid > 350) { o.tid = nu(); skicka(o.m); }
     }, 50);
 
     rum = {
       skickaNamn,
+      sagHejda() { if (den) handelse({ t: "hejda" }); },
       lamna() { handelse({ t: "hejda" }); avsluta(""); },
       stang() {
         stangd = true;
@@ -519,9 +553,7 @@
         setTimeout(() => gamla.forEach((v) => v.stang()), 400);    // låt det sista meddelandet hinna iväg
       },
     };
-    const amne = "playground-badminton3d/" + kod + "/";
-    vagar = [direktVag(kod, vard, taEmot),
-      ...SERVRAR.mqtt.map((a) => omvag(a, amne + (vard ? "vard" : "gast"), amne + (vard ? "gast" : "vard"), taEmot))];
+    vagar = vagarna(kod, vard, taEmot);
   }
 
   // ===================================================================
@@ -533,4 +565,12 @@
   oppnaMeny("start");
   const inbjudan = new URLSearchParams(location.search).get("rum");      // kom hit via QR-koden
   if (/^\d{5}$/.test(inbjudan || "")) oppnaRum(inbjudan, false);
+
+  // Det som cupen (cup.js) använder härifrån
+  return {
+    $, nu, VERSION, LANDER, EC, slumpId, stadaNamn, riktigtLand, bytMotstandare, tillText, franText,
+    visaSida, oppnaMeny, stangMeny, oppnaRum, stangMatchen, vagarna, ritaQR, hamta,
+    sida: () => sidan,
+    sagHejda() { if (rum) rum.sagHejda(); },
+  };
 })();

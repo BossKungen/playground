@@ -13,6 +13,7 @@ playground/
 │   ├── index.html      ← Badminton 3D: regler, styrning och tecknad grafik
 │   ├── modeller.js     ← hallen och spelarna som 3D-modeller
 │   ├── kompis.js       ← menyn och spelet mot en annan spelare
+│   ├── cup.js          ← cupen: lottning, cupträd och motståndare
 │   ├── repris.js       ← repriserna i slow motion
 │   ├── test.html       ← testsida för nyheter i spelet
 │   ├── lib/            ← Three.js, PeerJS och QR-koden (MIT-licens)
@@ -86,6 +87,8 @@ Högst upp i `badminton/index.html` finns `INST`, alla inställningar på ett st
 Badminton sett snett bakifrån, där man kan slå åt sidan. Se `badminton-3d/SPEC.md`.
 
 Välj mellan att spela mot datorn och mot en annan spelare. Då startar en av er matchen, och den andra skannar QR-koden eller skriver de fem siffrorna. Båda behöver internet.
+
+Det går också att spela cup, mot datorn eller med två till åtta kompisar.
 
 | Tangent | Vad händer |
 |---|---|

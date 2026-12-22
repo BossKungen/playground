@@ -98,6 +98,36 @@
     flex: 1; min-width: 0; border-radius: 12px; border: 2px solid #44526a; background: #0d1424; color: #fff;
     font: bold 24px system-ui, sans-serif; letter-spacing: 4px; text-align: center; -webkit-user-select: text; user-select: text;
   }
+  /* cupen */
+  #meny.bred .ruta { width: min(720px, 100%); padding: 16px 14px; }
+  #meny.bred h1 { display: none; }
+  #meny h2 { margin: 0 0 10px; font-size: 26px; color: #ffb627; }
+  #meny .liten { font-size: 14px; color: #a9b8d6; }
+  #meny button:disabled { opacity: 0.4; cursor: default; }
+  .kodrad { display: flex; align-items: center; justify-content: center; gap: 16px; flex-wrap: wrap; }
+  #cQr { position: static; display: block; width: min(170px, 38vh); height: auto; background: #fff; border-radius: 12px; }
+  #cKod { font: bold 40px system-ui, sans-serif; letter-spacing: 5px; color: #ffb627; }
+  #cLista { list-style-position: inside; margin: 12px 0 0; padding: 0; font-size: 17px; line-height: 1.6; }
+  #cLista .borta { opacity: 0.5; }
+  #cTrad { display: flex; gap: 10px; }
+  #cTrad .omgang { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: space-around; gap: 8px; }
+  #cTrad h3 { margin: 0; font-size: 13px; color: #a9b8d6; }
+  #cTrad .omgang { position: relative; padding-top: 22px; }
+  #cTrad h3 { position: absolute; top: 0; left: 0; right: 0; }
+  .cupmatch { background: #0c1428; border: 2px solid #2b3a60; border-radius: 10px; overflow: hidden; font-size: 14px; }
+  .cupmatch.pagar { border-color: #ffb627; }
+  .cuprad { display: flex; justify-content: space-between; gap: 5px; padding: 5px 7px; }
+  .cuprad + .cuprad { border-top: 1px solid #2b3a60; }
+  .cuprad .namn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cuprad .siffror { white-space: nowrap; font-variant-numeric: tabular-nums; color: #c9d4ec; }
+  .cuprad.du .namn { color: #ffb627; }
+  .cuprad.vann { font-weight: bold; background: #1f3157; }
+  .cupmatch.klar .cuprad:not(.vann), .cuprad.borta { opacity: 0.55; }
+  .cuprad.lottas { animation: lottas 0.4s both; }
+  @keyframes lottas { from { opacity: 0; transform: translateX(-14px); } }
+  #cText.vinst { font-size: 24px; font-weight: bold; color: #ffb627; }
+  @media (max-height: 480px) { #meny.bred .ruta { width: min(720px, calc(100vw - 130px)); } }     /* knapparna till höger får inte täcka trädet */
+  @media (max-width: 480px) { #cTrad { gap: 5px; } .cupmatch { font-size: 12px; } .cuprad { padding: 5px 4px; flex-wrap: wrap; } }
   #mQr { position: static; display: inline-block; width: min(220px, 44vh); height: auto; background: #fff; border-radius: 12px; }
   #mRum { font: bold 46px system-ui, sans-serif; letter-spacing: 8px; color: #ffb627; margin-left: 8px; }
   #meny .status { color: #cfe0ff; min-height: 1.4em; }
@@ -167,14 +197,16 @@
     </form>
     <div data-sida="start">
       <button id="mFortsatt" class="stor gul">Fortsätt</button>
+      <button id="mCupFortsatt" class="stor gul">Fortsätt cupen</button>
       <button id="mDatorn" class="stor gul">Spela mot datorn</button>
       <button id="mKompis" class="stor bla">Spela mot en annan spelare</button>
+      <button id="mCup" class="stor bla">🏆 Spela cup</button>
       <button class="lank reprisknapp"></button>
     </div>
     <div data-sida="kompis">
-      <p>Ni spelar på varsin skärm. En startar matchen och den andra går med.</p>
+      <p>Ni spelar på varsin skärm. En startar och den andra går med.</p>
       <button id="mStarta" class="stor gul">Starta en match</button>
-      <div class="eller">eller gå med i en match</div>
+      <div class="eller">eller gå med i en match eller cup</div>
       <form id="mGaMed">
         <input id="mKod" inputmode="numeric" maxlength="5" placeholder="12345" autocomplete="off" aria-label="Matchkod">
         <button class="bla">Gå med</button>
@@ -194,10 +226,35 @@
       <button class="lank" data-till="kompis">Avbryt</button>
     </div>
     <div data-sida="match">
-      <p>Du spelar mot en annan spelare. Matchen fortsätter medan menyn är öppen.</p>
+      <p id="mMatchText"></p>
       <button id="mTillbaka" class="stor gul">Fortsätt spela</button>
       <button id="mLamna" class="stor bla">Lämna matchen</button>
       <button class="lank reprisknapp"></button>
+    </div>
+    <div data-sida="cupval">
+      <p>Vinn alla dina matcher så vinner du cupen!</p>
+      <button id="cMotDatorn" class="stor gul">Cup mot datorn</button>
+      <button id="cMedKompisar" class="stor bla">Cup med kompisar</button>
+      <p class="liten">Med kompisar kan ni vara två till åtta, på varsin skärm. De andra går med under <b>Spela mot en annan spelare</b>.</p>
+      <button class="lank" data-till="start">← Tillbaka</button>
+    </div>
+    <div data-sida="lobby">
+      <div id="cInbjudan">
+        <p>Låt kompisarna skanna koden, eller välja <b>Spela mot en annan spelare</b> och skriva:</p>
+        <div class="kodrad"><canvas id="cQr" width="440" height="440"></canvas><div id="cKod"></div></div>
+      </div>
+      <ol id="cLista"></ol>
+      <p id="cStatus" class="status"></p>
+      <button id="cStarta" class="stor gul">Starta cupen</button>
+      <button id="cLobbyLamna" class="lank">Lämna cupen</button>
+    </div>
+    <div data-sida="cup">
+      <h2 id="cRubrik"></h2>
+      <div id="cTrad"></div>
+      <p id="cText"></p>
+      <button id="cSpela" class="stor gul"></button>
+      <button id="cNy" class="stor gul"></button>
+      <button id="cLamna" class="lank"></button>
     </div>
     <div data-sida="slut">
       <p id="mSlutText" class="status"></p>
@@ -904,7 +961,9 @@ function startaServe() {
 }
 
 function begarNyMatch() {
-  if (kompis) kompis.nyMatch(); else nyMatch();
+  if (cup.iMatch()) cup.vidare();
+  else if (kompis) kompis.nyMatch();
+  else nyMatch();
 }
 
 function nyMatch(forst = du) {
@@ -1438,7 +1497,8 @@ function ritaMeddelande() {
   text(meddelande, bredd / 2, y, storlek, "#fff");
   if (lage === "slut") {
     text("Set: " + setSiffror.join(", "), bredd / 2, y + 28 * ui, 18, "#ffd54f");
-    text(pekskarm ? "Tryck på SLÅ för en ny match" : "Tryck ENTER för en ny match", bredd / 2, y + 54 * ui, 16, "#fff");
+    const vidare = cup.iMatch() ? "för att gå vidare" : "för en ny match";
+    text(pekskarm ? "Tryck på SLÅ " + vidare : "Tryck ENTER " + vidare, bredd / 2, y + 54 * ui, 16, "#fff");
   } else if (lage === "serve" && !du.laddar) {
     text(servare === du ? "Bollen måste landa i den gula rutan" : "Du tar emot i den gula rutan", bredd / 2, y + 28 * ui, 15, "#e8edf3");
   }
@@ -1746,6 +1806,7 @@ requestAnimationFrame(loop);
 <script src="lib/three.min.js"></script>
 <script src="modeller.js"></script>
 <script src="kompis.js"></script>
+<script src="cup.js"></script>
 <script>if (!modeller && !modellerKanInte) ingaModeller();</script>
 </body>
 </html>
