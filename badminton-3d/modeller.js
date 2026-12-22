@@ -201,20 +201,20 @@
   const tvBild = bild(512, 288, () => {});
   const tvSkarm = new THREE.MeshBasicMaterial({ map: tvBild, toneMapped: false });
   const tvLada = mat("#0b0e14", 0.45), tvStativ = mat("#2a3242", 0.5, { metalness: 0.4 });
-  function stallTv(x, z, vrid, storlek) {
+  function stallTv(x, z, vrid, storlek, hogre) {
     const g = new THREE.Group();
     const lada = sak(new THREE.BoxGeometry(1.7, 1, 0.1), tvLada, g);
-    lada.position.y = 1.12;
+    lada.position.y = 1.12 + hogre;
     const skarm = sak(new THREE.PlaneGeometry(1.6, 0.9), tvSkarm, g, false);
-    skarm.position.set(0, 1.12, 0.052);
-    sak(new THREE.CylinderGeometry(0.045, 0.045, 0.62, 10), tvStativ, g).position.y = 0.31;
+    skarm.position.set(0, 1.12 + hogre, 0.052);
+    sak(new THREE.CylinderGeometry(0.045, 0.045, 0.62 + hogre, 10), tvStativ, g).position.y = 0.31 + hogre / 2;
     sak(new THREE.BoxGeometry(0.8, 0.05, 0.5), tvStativ, g).position.y = 0.025;
     g.position.set(x, 0, z);
     g.rotation.y = vrid;
     g.scale.setScalar(storlek);
     scen.add(g);
   }
-  for (const s of [-1, 1]) stallTv(s * 4.9, -7.7, -s * 0.18, 1.25);
+  for (const s of [-1, 1]) stallTv(s * 5.2, -7.9, -s * 0.18, 1.25, 0.35);
   let tvVisar = "";
   function visaTv() {
     const s = stallning(), nyckel = JSON.stringify(s);
@@ -612,6 +612,122 @@
   }
 
   let senastVinnare = null, harBytt = false;
+
+  // ===================================================================
+  //  DOMARNA
+  //  Huvuddomaren sitter i en hög stol vid nätets ena ände och servedomaren mitt emot.
+  //  Sex linjedomare sitter i linje med sin linje: en för varje baslinje och en för varje halv sidlinje.
+  //  De visar tecken först när bollen har landat.
+  // ===================================================================
+  const domarMat = mat("#ffffff", 0.8, { vertexColors: true });
+  // Slår ihop många färgade former till en enda, så att domarna är snabba att rita
+  function slaIhop(delar) {
+    const plats = [], normal = [], farg = [], ordning = [];
+    for (const [form, f, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0] of delar) {
+      const g = form.clone().applyMatrix4(new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), V(1, 1, 1)));
+      const start = plats.length / 3, antal = g.attributes.position.count, c = new THREE.Color(f);
+      plats.push(...g.attributes.position.array); normal.push(...g.attributes.normal.array);
+      for (let i = 0; i < antal; i++) farg.push(c.r, c.g, c.b);
+      for (const i of g.index.array) ordning.push(start + i);
+    }
+    const ut = new THREE.BufferGeometry();
+    ut.setAttribute("position", new THREE.Float32BufferAttribute(plats, 3));
+    ut.setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3));
+    ut.setAttribute("color", new THREE.Float32BufferAttribute(farg, 3));
+    ut.setIndex(ordning);
+    return ut;
+  }
+  const lada = (b, h, d) => new THREE.BoxGeometry(b, h, d), ror = (r1, r2, h) => new THREE.CylinderGeometry(r1, r2, h, 10);
+  const klot = (r) => new THREE.SphereGeometry(r, 14, 10), kapsel = (r, l) => new THREE.CapsuleGeometry(r, l, 4, 10);
+  const D_OVER = 0.27, D_UNDER = 0.27;
+  const domargrupp = new THREE.Group();
+  scen.add(domargrupp);
+
+  // En sittande person som tittar åt minus z. "sits" är sitsens höjd.
+  function byggDomare(x, z, vrid, sits, troja, hy, har, stol) {
+    const byxa = "#1b2233", sko = "#0d1017", h = sits + 0.1;
+    const delar = [...stol,
+      [kapsel(0.15, 0.3), troja, 0, h + 0.28, 0], [kapsel(0.075, 0.26), troja, 0, h + 0.46, 0, 0, 0, Math.PI / 2],
+      [ror(0.045, 0.05, 0.1), hy, 0, h + 0.58, 0], [klot(0.14), byxa, 0, h, 0]];
+    for (const s of [-1, 1]) delar.push(
+      [kapsel(0.075, 0.32), byxa, s * 0.1, h, -0.2, Math.PI / 2], [kapsel(0.058, 0.3), byxa, s * 0.1, h - 0.24, -0.42],
+      [kapsel(0.045, 0.12), sko, s * 0.1, h - 0.43, -0.48, Math.PI / 2]);
+    const rot = new THREE.Group();
+    rot.position.set(x, 0, z);
+    rot.rotation.y = vrid;
+    domargrupp.add(rot);
+    sak(slaIhop(delar), domarMat, rot);
+    const huvud = sak(slaIhop([[klot(0.12), hy], [new THREE.SphereGeometry(0.129, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), har, 0, 0.012, 0.012, 0.42],
+      [klot(0.022), hy, 0, -0.015, -0.12], [klot(0.017), "#1c1512", -0.042, 0.015, -0.108], [klot(0.017), "#1c1512", 0.042, 0.015, -0.108]]), domarMat, rot);
+    huvud.position.set(0, h + 0.73, 0);
+    const over = slaIhop([[kapsel(0.055, D_OVER - 0.02), troja, 0, D_OVER / 2, 0]]);
+    const under = slaIhop([[kapsel(0.04, D_UNDER - 0.04), hy, 0, D_UNDER / 2, 0], [klot(0.055), hy, 0, D_UNDER + 0.02, 0]]);
+    const arm = (s) => ({ s, over: sak(over, domarMat, rot), under: sak(under, domarMat, rot), axel: V(s * 0.2, h + 0.46, 0), hand: V(s * 0.11, h + 0.1, -0.33) });
+    return { x, z, vrid, h, rot, huvud, armar: [arm(-1), arm(1)], tecken: "" };
+  }
+  const STAL = "#8d97a8", SITS = "#26324a";
+  const lagStol = [[lada(0.46, 0.05, 0.44), SITS, 0, 0.42, 0], [lada(0.46, 0.4, 0.05), SITS, 0, 0.72, 0.21],
+    ...[-1, 1].flatMap((a) => [-1, 1].map((b) => [ror(0.018, 0.018, 0.42), STAL, a * 0.2, 0.21, b * 0.18]))];
+  const hogStol = [[lada(0.6, 0.06, 0.5), SITS, 0, 1.52, 0], [lada(0.6, 0.5, 0.05), SITS, 0, 1.85, 0.25], [lada(0.6, 0.04, 0.3), SITS, 0, 1.02, -0.5],
+    ...[-1, 1].flatMap((a) => [-1, 1].map((b) => [ror(0.026, 0.026, 1.56), STAL, a * 0.34, 0.76, b * 0.32 - 0.08, b * -0.12, 0, a * 0.09])),
+    ...[0.3, 0.62].map((y) => [ror(0.018, 0.018, 0.76), STAL, 0, y, -0.52 + y * 0.12, 0, 0, Math.PI / 2]),
+    ...[-1, 1].map((a) => [lada(0.05, 0.04, 0.42), STAL, a * 0.31, 1.76, -0.02])];
+  const BLA_TROJA = "#24508f", MORK = "#20242e";
+  const huvuddomare = byggDomare(-4.35, 0, -Math.PI / 2, 1.55, MORK, "#e9b994", "#6d6f78", hogStol);
+  const servedomare = byggDomare(4.35, 0, Math.PI / 2, 0.45, MORK, "#8d5a3a", "#17120f", lagStol);
+  // Linjedomarna. z är spelets z, så plus är den bortre halvan när du är gul.
+  const linjedomare = [];
+  const HYER = ["#efc19a", "#b97b50", "#f7d9bd", "#6b4226", "#e0a87c", "#d9a074"], HARF = ["#2b1b12", "#c89b5a", "#5a3a22", "#17120f", "#8a4a2a", "#3b2a20"];
+  function linjedomaren(linje, x, z, vrid) {
+    const i = linjedomare.length;
+    linjedomare.push(Object.assign(byggDomare(x, -z, vrid, 0.45, BLA_TROJA, HYER[i], HARF[i], lagStol), linje));
+  }
+  for (const s of [-1, 1]) {
+    linjedomaren({ bas: s }, s * 4.35, s * BASLINJE, s * Math.PI / 2);
+    for (const k of [-1, 1]) linjedomaren({ sida: k, halva: s }, k * SIDLINJE, s * 8.3, s > 0 ? Math.PI : 0);
+  }
+
+  let domslut = null;                                         // vad domarna visar, och hur länge sedan bollen landade
+  function domaren() {                                        // körs en gång när bollen har landat
+    const s = harBytt ? -1 : 1, x = boll.x * s, z = boll.z * s;
+    const serveFel = duellSlag === 1 && senastVinnare !== senastSlog;
+    const uteBas = Math.abs(z) > BASLINJE + 0.03, uteSida = Math.abs(x) > SIDLINJE + 0.03, halva = z < 0 ? -1 : 1;
+    const minBas = linjedomare.find((d) => d.bas === halva), minSida = linjedomare.find((d) => d.halva === halva && d.sida === (x < 0 ? -1 : 1));
+    const tecken = new Map();
+    if (!boll.natFel) {
+      if (uteBas) tecken.set(minBas, "ute");
+      if (uteSida) tecken.set(minSida, "ute");
+      // inne: den som sitter vid den närmaste linjen pekar på den
+      if (!uteBas && !uteSida && !serveFel) tecken.set(BASLINJE - Math.abs(z) < SIDLINJE - Math.abs(x) ? minBas : minSida, "inne");
+    }
+    // huvuddomaren visar med armen vem som fick poängen
+    tecken.set(huvuddomare, (senastVinnare === du) !== harBytt ? "hoger" : "vanster");
+    domslut = { tecken, tid };
+  }
+  const dMal = V(), dBoj = V(), dMitt = V(), dBoll = V();
+  function stallDomare(dt) {
+    domargrupp.rotation.y = harBytt ? Math.PI : 0;            // samma domare på samma plats, sett från andra sidan
+    if (lage !== "paus" && lage !== "slut") domslut = null;
+    for (const d of [huvuddomare, servedomare, ...linjedomare]) {
+      const gatt = domslut ? tid - domslut.tid : 0;
+      const t = domslut && gatt > (d === huvuddomare ? 0.55 : 0.2) ? domslut.tecken.get(d) || "" : "";
+      for (const a of d.armar) {
+        dMal.set(a.s * 0.11, d.h + 0.1, -0.33);                                               // händerna i knät
+        dBoj.set(a.s, -0.4, 0.3);
+        if (t === "ute") { dMal.set(a.s * 0.78, d.h + 0.5, -0.03); dBoj.set(0, -1, 0); }       // båda armarna rakt ut
+        if (t === "inne" && a.s > 0) { dMal.set(0.14, d.h + 0.3, -0.52); dBoj.set(1, -0.5, 0); } // pekar på linjen
+        if (t === "hoger" && a.s > 0 || t === "vanster" && a.s < 0) { dMal.set(a.s * 0.76, d.h + 0.6, -0.12); dBoj.set(0, -1, 0); }
+        a.hand.lerp(dMal, 1 - Math.exp(-14 * dt));
+        dMal.copy(a.hand);
+        boj(a.axel, dMal, D_OVER, D_UNDER, dBoj, dMitt);
+        rikta(a.over, a.axel, dMitt); rikta(a.under, dMitt, dMal);
+      }
+      // huvudet följer bollen
+      dBoll.set(boll.x, boll.y, -boll.z);
+      d.rot.worldToLocal(dBoll).sub(d.huvud.position);
+      d.huvud.rotation.set(klamp(Math.atan2(dBoll.y, Math.hypot(dBoll.x, dBoll.z)), -0.5, 0.6), klamp(Math.atan2(-dBoll.x, -dBoll.z), -1.2, 1.2), 0, "YXZ");
+    }
+  }
   function stallSpelare(m, p, dt) {
     const r = p.riktning;
     // farten och bollen sedda från spelaren: åt höger och framåt
@@ -744,7 +860,7 @@
   function rita3d() {
     const dt = klamp(tid - forraTid3d, 0, 0.1);
     forraTid3d = tid;
-    if (forraLage !== lage && (lage === "paus" || lage === "slut")) senastVinnare = servare;
+    if (forraLage !== lage && (lage === "paus" || lage === "slut")) { senastVinnare = servare; domaren(); }
     forraLage = lage;
 
     // kameran följer med lite i sidled, och skakar vid en smash
@@ -754,6 +870,7 @@
     kam.rotation.set(-Math.atan2(kamera.sin, kamera.cos), 0, 0);
 
     visaTv();
+    stallDomare(dt);
     stallSpelare(modellDu, du, dt);
     stallSpelare(modellDatorn, datorn, dt);
     flyttaPublik(hurra);
