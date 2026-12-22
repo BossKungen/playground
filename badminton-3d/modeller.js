@@ -197,6 +197,51 @@
   for (let i = -1; i <= 1; i++) stallSkylt([1, 0, 2][i + 1], i * 5.4, -9.4, 0);
   for (const s of [-1, 1]) for (let i = 0; i < 3; i++) stallSkylt(i + (s > 0 ? 1 : 2), s * 7.6, -6 + i * 5.6, -s * Math.PI / 2);
 
+  // tv-apparaterna vid planens hörn visar ställningen
+  const tvBild = bild(512, 288, () => {});
+  const tvSkarm = new THREE.MeshBasicMaterial({ map: tvBild, toneMapped: false });
+  const tvLada = mat("#0b0e14", 0.45), tvStativ = mat("#2a3242", 0.5, { metalness: 0.4 });
+  function stallTv(x, z, vrid, storlek) {
+    const g = new THREE.Group();
+    const lada = sak(new THREE.BoxGeometry(1.7, 1, 0.1), tvLada, g);
+    lada.position.y = 1.12;
+    const skarm = sak(new THREE.PlaneGeometry(1.6, 0.9), tvSkarm, g, false);
+    skarm.position.set(0, 1.12, 0.052);
+    sak(new THREE.CylinderGeometry(0.045, 0.045, 0.62, 10), tvStativ, g).position.y = 0.31;
+    sak(new THREE.BoxGeometry(0.8, 0.05, 0.5), tvStativ, g).position.y = 0.025;
+    g.position.set(x, 0, z);
+    g.rotation.y = vrid;
+    g.scale.setScalar(storlek);
+    scen.add(g);
+    return g;
+  }
+  const narTv = [];
+  for (const s of [-1, 1]) {
+    stallTv(s * 4.9, -7.7, -s * 0.18, 1.25);                  // bortre hörnen
+    narTv.push(stallTv(s * 4.75, 5.4, -s * 0.3, 1));          // närmaste hörnen
+  }
+  let tvVisar = "";
+  function visaTv() {
+    for (const t of narTv) t.visible = !(pekskarm && Math.min(bredd, hojd) < 500);   // på mobilen ligger knapparna där
+    const s = stallning(), nyckel = JSON.stringify(s);
+    if (nyckel === tvVisar) return;                           // rita bara om när något har ändrats
+    tvVisar = nyckel;
+    const c = tvBild.image.getContext("2d"), b = 512, antal = s.rader[0].tal.length, kol = 96;
+    c.fillStyle = "#0a1226"; c.fillRect(0, 0, b, 288);
+    if (s.pagar) { c.fillStyle = "#1f3157"; c.fillRect(b - kol - 6, 0, kol + 6, 288); }
+    c.textBaseline = "middle";
+    s.rader.forEach((r, i) => {
+      const y = 76 + i * 136;
+      c.fillStyle = r.farg; c.fillRect(0, y - 52, 14, 104);
+      c.fillStyle = "#ffffff";
+      c.font = "bold 62px system-ui, sans-serif"; c.textAlign = "left";
+      c.fillText(r.namn, 30, y + 4, b - 46 - antal * kol);
+      c.font = "bold 84px system-ui, sans-serif"; c.textAlign = "center";
+      r.tal.forEach((t, k) => c.fillText(t, b - 6 - (antal - k - 0.5) * kol, y + 6, kol - 22));
+    });
+    tvBild.needsUpdate = true;
+  }
+
   // ===================================================================
   //  LÄKTARNA OCH PUBLIKEN
   // ===================================================================
@@ -714,6 +759,7 @@
     kam.position.set(kamera.x + Math.sin(tid * 90) * skak * 0.18, kamera.y + Math.cos(tid * 75) * skak * 0.14, -kamera.z);
     kam.rotation.set(-Math.atan2(kamera.sin, kamera.cos), 0, 0);
 
+    visaTv();
     stallSpelare(modellDu, du, dt);
     stallSpelare(modellDatorn, datorn, dt);
     flyttaPublik(hurra);
@@ -742,9 +788,9 @@
     storlek,
     rita: rita3d,
     // Namnen på tröjorna. Med blaDu = true har du den blå spelaren och motståndaren den gula.
-    lag(blaDu, namn) {
+    lag(blaDu, mittNamn, namn) {
       if (blaDu !== harBytt) { [modellDu, modellDatorn] = [modellDatorn, modellDu]; harBytt = blaDu; }
-      modellDu.bytNamn("DU"); modellDatorn.bytNamn(namn);
+      modellDu.bytNamn(mittNamn); modellDatorn.bytNamn(namn);
     },
     visa(pa) { duk.style.display = pa ? "block" : "none"; if (!pa) kamera.x = 0; raknade = langsamma = 0; },
     // till för den som vill titta närmare från konsolen

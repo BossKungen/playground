@@ -58,7 +58,8 @@ Slå när bollen är precis utom räckhåll, så kastar sig spelaren. Räddninge
 ## Regler
 - Bäst av tre set. Den som först vinner två set vinner matchen.
 - Varje set går till 5, och man måste vinna med två poäng. Vid 10–10 vinner den som tar nästa poäng, så ett set kan sluta 11–10.
-- Prickarna under namnen visar hur många set man har vunnit.
+- Resultattavlan i vänstra hörnet har en rad per spelare och en kolumn per set, som i tv. Setet som spelas nu är ljusare, och en prick visar vem som servar. Den gula spelaren står först på båda skärmarna.
+- I 3D visar tv-apparater vid planens hörn samma ställning.
 - Den som vann bollen servar, och den som vann setet servar först i nästa.
 
 **Serven:** har servaren jämn poäng servar man från sin högra ruta, har man udda poäng från den vänstra. Bollen måste landa i rutan snett över nätet, som lyser gult. Annars går poängen till den andra.
@@ -72,6 +73,7 @@ Slå när bollen är precis utom räckhåll, så kastar sig spelaren. Räddninge
 - En startar matchen och får en QR-kod och fem siffror. Den andra skannar eller skriver siffrorna. Var och en ser planen från sin egen sida.
 - Man styr sin egen spelare och avgör själv om man träffar. Den som bollen flyger mot avgör var den landar. Dina bollar flyger lite långsammare när nätet är trögt, så att fördröjningen inte syns.
 - Den som startar matchen är gul och den som går med är blå, på båda skärmarna.
+- Man får ett namn från början, till exempel Player31212, och kan byta det i menyn. Spelet minns det. Båda namnen syns på båda skärmarna. De skickas låsta (ECDH och AES-GCM), eftersom reservvägen är öppen. Kan webbläsaren inte låsa står det "Kompisen".
 - Smasharna är lite långsammare än mot datorn (`kompisSmash`).
-- Skärmarna pratar **direkt** med varandra (WebRTC via PeerJS) och har en **reservväg** via öppna meddelandetjänster (MQTT: EMQX och HiveMQ). Reservvägen behövs när nätverket stoppar den direkta. Tjänsterna är gratis och öppna, så inget annat än platser, slag och poäng skickas, och de har inga garantier.
+- Skärmarna pratar **direkt** med varandra (WebRTC via PeerJS) och har en **reservväg** via öppna meddelandetjänster (MQTT: EMQX och HiveMQ). Reservvägen behövs när nätverket stoppar den direkta. Tjänsterna är gratis och öppna, så inget annat än platser, slag, poäng och de låsta namnen skickas, och de har inga garantier.
 - Allt om detta finns i `kompis.js`.
