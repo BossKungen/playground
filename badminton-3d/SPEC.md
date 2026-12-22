@@ -59,7 +59,7 @@ Slå när bollen är precis utom räckhåll, så kastar sig spelaren. Räddninge
 - Bäst av tre set. Den som först vinner två set vinner matchen.
 - Varje set går till 5, och man måste vinna med två poäng. Vid 10–10 vinner den som tar nästa poäng, så ett set kan sluta 11–10.
 - Resultattavlan i vänstra hörnet har en rad per spelare och en kolumn per set, som i tv. Setet som spelas nu är ljusare, och en prick visar vem som servar. Den gula spelaren står först på båda skärmarna.
-- I 3D visar tv-apparater vid planens hörn samma ställning.
+- I 3D visar tv-apparater vid de två bortre hörnen samma ställning.
 - Den som vann bollen servar, och den som vann setet servar först i nästa.
 
 **Serven:** har servaren jämn poäng servar man från sin högra ruta, har man udda poäng från den vänstra. Bollen måste landa i rutan snett över nätet, som lyser gult. Annars går poängen till den andra.
