@@ -152,7 +152,9 @@ const INST = {
   spelarFart: 420,        // hur snabbt du springer
   hoppKraft: 620,         // hur högt du hoppar
   slagTid: 0.22,          // hur länge ett racketslag pågår (sekunder)
-  laddTid: 0.9,           // hur lång tid det tar att fylla mätaren (sekunder)
+  laddTillNat: 0.18,      // tid att ladda tills bollen når över nätet, längst bak (sekunder)
+  laddTillLang: 0.25,     // tid därefter tills slaget är riktigt långt
+  laddMarginal: 0.4,      // hur länge ett långt slag "väntar" innan det blir för långt
   slagLangd: 900,         // hur långt bollen går när mätaren är full
   smashFart: 1500,        // hur hård smashen är från marken
   hoppSmashFart: 2100,    // hur hård smashen är när man hoppar
@@ -226,6 +228,7 @@ function laddaSlag() {
   if (lage === "slut") return;
   du.laddar = true;
   du.laddning = 0;
+  du.hallTid = 0;
 }
 
 // Hur mycket måste mätaren fyllas för att bollen ska gå över nätet men ändå hamna inne?
@@ -240,6 +243,27 @@ function gronZon() {
     fran: moterSmash() ? 0 : (NAT_X + 35 - du.x) / INST.slagLangd,
     till: (HOGER_LINJE - 20 - du.x) / INST.slagLangd,
   };
+}
+
+// Hur full är mätaren efter en viss tid?
+// Först går det fort upp till det gula, sedan saktar den in vid ett långt slag
+// och väntar en stund där. Håller man ännu längre blir det för långt.
+function laddKurva(tid) {
+  const zon = gronZon();
+  const avstand = (NAT_X - du.x) / (NAT_X - VANSTER_LINJE); // 0 = vid nätet, 1 = längst bak
+  const langt = zon.till - 0.01;
+
+  const tillNat = zon.fran > 0 ? INST.laddTillNat * avstand : 0;
+  if (tid < tillNat) return zon.fran * tid / tillNat;
+  tid -= tillNat;
+  if (tid < INST.laddTillLang) {
+    const kvar = 1 - tid / INST.laddTillLang;
+    return zon.fran + 0.001 + (langt - zon.fran - 0.001) * (1 - kvar * kvar);
+  }
+  tid -= INST.laddTillLang;
+  const marginal = INST.laddMarginal * (0.4 + 0.6 * avstand); // kortare nära nätet
+  if (tid < marginal) return langt;
+  return Math.min(1, zon.till + 0.01 + (tid - marginal) * 0.5);
 }
 
 // Var landar bollen om man släpper nu? Rött är alltid ett misslyckat slag.
@@ -274,7 +298,8 @@ function nySpelare(namn, startX, riktning, farg) {
     slagTyp: "slag",
     mal: 0,            // var bollen ska landa (x-värde)
     laddar: false,     // håller in SLÅ
-    laddning: 0,       // hur mycket slaget är laddat (0 till 1)
+    laddning: 0,       // hur mycket mätaren är fylld (0 till 1)
+    hallTid: 0,        // hur länge man har hållit in SLÅ (sekunder)
     kastTimer: 0,      // > 0 betyder att spelaren flyger genom luften
     liggTimer: 0,      // > 0 betyder att spelaren ligger på golvet
     kastRiktning: 1,
@@ -360,7 +385,10 @@ function fysikSpelare(p, dt) {
   }
   p.x = Math.max(p.minX, Math.min(p.maxX, p.x));
   if (p.slagTimer > 0) p.slagTimer -= dt;
-  if (p.laddar) p.laddning = Math.min(1, p.laddning + dt / INST.laddTid);
+  if (p.laddar) {
+    p.hallTid += dt;
+    p.laddning = laddKurva(p.hallTid);
+  }
 }
 
 // =====================================================================
