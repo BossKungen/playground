@@ -51,7 +51,10 @@ Slå när bollen är precis utom räckhåll, så kastar sig spelaren. Räddninge
 - Missar oftare ju längre den måste springa.
 
 ## Regler
-Samma som i det vanliga spelet: till 21 med två poängs marginal, högst 30. Den som vann bollen servar.
+- Bäst av tre set. Den som först vinner två set vinner matchen.
+- Varje set går till 5, och man måste vinna med två poäng. Det finns inget tak, så ett set kan sluta till exempel 8–6.
+- Prickarna under namnen visar hur många set man har vunnit.
+- Den som vann bollen servar, och den som vann setet servar först i nästa.
 
 **Serven:** har servaren jämn poäng servar man från sin högra ruta, har man udda poäng från den vänstra. Bollen måste landa i rutan snett över nätet, som lyser gult. Annars går poängen till den andra.
 

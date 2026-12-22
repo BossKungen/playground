@@ -149,7 +149,8 @@ const INST = {
   datornMissSpring: 0.035, // så mycket ökar chansen för varje meter den måste springa
   datornUteChans: 0.06,   // chansen att datorn slår för långt
   datornSiktar: 0.35,      // hur ofta datorn siktar dit du inte står
-  vinstPoang: 21,         // hur många poäng man spelar till
+  vinstPoang: 5,          // hur många poäng ett set går till (man måste vinna med två)
+  vinstSet: 2,            // hur många set man måste vinna (2 = bäst av tre)
 };
 
 // =====================================================================
@@ -674,6 +675,9 @@ let lage = "serve";        // "serve", "spel", "paus" eller "slut"
 let servare = du;
 let senastSlog = null;
 let poang = { du: 0, datorn: 0 };
+let vunnaSet = { du: 0, datorn: 0 };
+let setSiffror = [];       // hur seten slutade, till exempel ["5–3", "4–6"]
+let setSlut = false;       // sant i pausen mellan två set
 let pausTid = 0;
 let serveTimer = 0;
 let datornMissar = false;
@@ -734,16 +738,32 @@ function bollLandade() {
   ljud(vinnare === du ? "jubel" : "suck");
 
   const a = poang.du, b = poang.datorn;
-  if ((Math.max(a, b) >= INST.vinstPoang && Math.abs(a - b) >= 2) || a === 30 || b === 30) {
+  lage = "paus";
+  pausTid = 1.5;
+  if (Math.max(a, b) >= INST.vinstPoang && Math.abs(a - b) >= 2) setetArSlut(vinnare);
+}
+
+function setetArSlut(vinnare) {
+  const duVann = vinnare === du;
+  if (duVann) vunnaSet.du++; else vunnaSet.datorn++;
+  setSiffror.push(poang.du + "–" + poang.datorn);
+  const vem = duVann ? "Du vann " : "Datorn vann ";
+  if (Math.max(vunnaSet.du, vunnaSet.datorn) >= INST.vinstSet) {
     lage = "slut";
-    meddelande = (a > b ? "Du vann" : "Datorn vann") + " med " + a + "–" + b + "!";
+    meddelande = vem + "matchen!";
   } else {
-    lage = "paus";
-    pausTid = 1.5;
+    setSlut = true;                    // nästa set börjar efter pausen, och den som vann servar
+    pausTid = 3;
+    meddelande = vem + "set " + setSiffror.length + " med " +
+                 Math.max(poang.du, poang.datorn) + "–" + Math.min(poang.du, poang.datorn) + "!";
   }
 }
 
 function startaServe() {
+  if (setSlut) {
+    setSlut = false;
+    poang = { du: 0, datorn: 0 };
+  }
   lage = "serve";
   // servaren och mottagaren står snett mitt emot varandra
   const sida = serveSida();
@@ -760,6 +780,9 @@ function startaServe() {
 
 function nyMatch() {
   poang = { du: 0, datorn: 0 };
+  vunnaSet = { du: 0, datorn: 0 };
+  setSiffror = [];
+  setSlut = false;
   langstaDuell = 0;
   duellSlag = 0;
   servare = du;
@@ -1218,8 +1241,20 @@ function ritaPoang() {
   text(poang.du, x - 32 * ui, y + 34 * ui, 30, du.farg);
   text("–", x, y + 33 * ui, 26, "#fff");
   text(poang.datorn, x + 32 * ui, y + 34 * ui, 30, datorn.farg);
-  text("DU", x - 78 * ui, y + 29 * ui, 14, du.farg);
-  text("DATORN", x + 77 * ui, y + 29 * ui, 13, datorn.farg);
+  text("DU", x - 78 * ui, y + 24 * ui, 14, du.farg);
+  text("DATORN", x + 77 * ui, y + 24 * ui, 13, datorn.farg);
+  // en prick för varje set man måste vinna, ifylld när man har vunnit det
+  for (const [p, antal, mitt] of [[du, vunnaSet.du, x - 78 * ui], [datorn, vunnaSet.datorn, x + 77 * ui]]) {
+    for (let i = 0; i < INST.vinstSet; i++) {
+      ctx.beginPath();
+      ctx.arc(mitt + (i - (INST.vinstSet - 1) / 2) * 14 * ui, y + 36 * ui, 4 * ui, 0, Math.PI * 2);
+      ctx.fillStyle = i < antal ? p.farg : "rgba(255,255,255,0.18)";
+      ctx.fill();
+      ctx.strokeStyle = p.farg;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+  }
   if (duellSlag > 1) text("Bollduell: " + duellSlag + "   Längsta: " + Math.max(langstaDuell, duellSlag), x, y + 60 * ui, 13, "#e8edf3");
 }
 
@@ -1237,7 +1272,8 @@ function ritaMeddelande() {
   const y = projicera(0, 0, -5.3).y;         // nedanför spelaren, så att bollen syns
   text(meddelande, bredd / 2, y, storlek, "#fff");
   if (lage === "slut") {
-    text(pekskarm ? "Tryck på SLÅ för en ny match" : "Tryck ENTER för en ny match", bredd / 2, y + 34 * ui, 18, "#fff");
+    text("Set: " + setSiffror.join(", "), bredd / 2, y + 28 * ui, 18, "#ffd54f");
+    text(pekskarm ? "Tryck på SLÅ för en ny match" : "Tryck ENTER för en ny match", bredd / 2, y + 54 * ui, 16, "#fff");
   } else if (lage === "serve" && !du.laddar) {
     text(servare === du ? "Bollen måste landa i den gula rutan" : "Du tar emot i den gula rutan", bredd / 2, y + 28 * ui, 15, "#e8edf3");
   }
