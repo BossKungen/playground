@@ -394,16 +394,18 @@
     // bålen med namn och nummer på ryggen
     const bal = new THREE.Group();
     kropp.add(bal);
-    const tryck = bild(1024, 512, (c, b, h) => {
+    let ryggnamn = namn;
+    const malaTroja = (c, b, h) => {
       c.fillStyle = troja; c.fillRect(0, 0, b, h);
       c.fillStyle = trojaMork;
       c.fillRect(b * 0.2, 0, b * 0.1, h); c.fillRect(b * 0.7, 0, b * 0.1, h);   // ränder i sidorna
       c.fillRect(0, h * 0.95, b, h * 0.05);
       c.fillStyle = "#ffffff"; c.textAlign = "center";
-      c.font = "bold 62px system-ui, sans-serif"; c.fillText(namn, b / 2, h * 0.34, 230);
+      c.font = "bold 62px system-ui, sans-serif"; c.fillText(ryggnamn, b / 2, h * 0.34, 230);
       c.font = "bold 190px system-ui, sans-serif"; c.fillText(nummer, b / 2, h * 0.74);
       c.font = "bold 84px system-ui, sans-serif"; c.fillText(nummer, 70, h * 0.45);
-    });
+    };
+    const tryck = bild(1024, 512, malaTroja);
     const brost = svarvad([[-0.07, 0.168], [0.02, 0.163], [0.14, 0.16], [0.28, 0.182], [0.39, 0.194], [0.47, 0.17], [0.53, 0.1], [0.56, 0.066]],
       mat("#ffffff", 0.78, { map: tryck }), bal, 28);
     brost.scale.z = 0.68;
@@ -498,6 +500,11 @@
     nat2.scale.y = 1.24; nat2.position.y = 0.495;
 
     return {
+      bytNamn(nytt) {
+        ryggnamn = nytt;
+        malaTroja(tryck.image.getContext("2d"), tryck.image.width, tryck.image.height);
+        tryck.needsUpdate = true;
+      },
       rot, kropp, bal, huvud, racket, armar: { h: arm(), v: arm() }, ben: { h: ben(), v: ben() },
       // det som rör sig mjukt från bild till bild
       vrid: 0, lutning: 0, sidlut: 0, vridBal: 0, hopp: 0, kast: 0,
@@ -734,6 +741,7 @@
   modeller = {
     storlek,
     rita: rita3d,
+    namn(nytt) { modellDatorn.bytNamn(nytt); },
     visa(pa) { duk.style.display = pa ? "block" : "none"; if (!pa) kamera.x = 0; raknade = langsamma = 0; },
     // till för den som vill titta närmare från konsolen
     kam, scen, motor, modellDu, modellDatorn,

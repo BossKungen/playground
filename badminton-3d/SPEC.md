@@ -66,3 +66,11 @@ Slå när bollen är precis utom räckhåll, så kastar sig spelaren. Räddninge
 ## Idéer för nästa steg
 - Lätt, medel och svår
 - Turnering mot motståndare med olika spelstil
+
+## Två spelare (testas i `test.html`)
+- Menyn frågar om man vill spela mot datorn eller mot en annan spelare. Knappen ☰ öppnar menyn igen.
+- En startar matchen och får en QR-kod och fem siffror. Den andra skannar eller skriver siffrorna. Var och en ser planen från sin egen sida.
+- Man styr sin egen spelare och avgör själv om man träffar. Den som bollen flyger mot avgör var den landar. Dina bollar flyger lite långsammare när nätet är trögt, så att fördröjningen inte syns.
+- Smasharna är lite långsammare än mot datorn (`kompisSmash`).
+- Skärmarna pratar **direkt** med varandra (WebRTC via PeerJS) och har en **reservväg** via öppna meddelandetjänster (MQTT: EMQX och HiveMQ). Reservvägen behövs när nätverket stoppar den direkta. Tjänsterna är gratis och öppna, så inget annat än platser, slag och poäng skickas, och de har inga garantier.
+- Allt om detta finns i `kompis.js`.
