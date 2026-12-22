@@ -80,6 +80,11 @@
   }
   #meny h1 { margin: 0 0 16px; font-size: 32px; color: #ffb627; }
   #meny p { margin: 10px 0; font-size: 16px; line-height: 1.4; }
+  #mNamnrad { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0 0 14px; font-size: 16px; }
+  #mNamn {
+    font: bold 18px system-ui, sans-serif; width: 170px; box-sizing: border-box; padding: 9px 12px; text-align: center;
+    border: 2px solid #3a4a73; border-radius: 10px; background: #0c1428; color: #fff;
+  }
   #meny [data-sida] { display: none; }
   #meny [data-sida].visa { display: block; }
   #meny button { font: bold 17px system-ui, sans-serif; border: none; border-radius: 12px; cursor: pointer; min-height: 48px; padding: 0 18px; }
@@ -154,6 +159,10 @@
 <div id="meny">
   <div class="ruta">
     <h1>Badminton 3D</h1>
+    <form id="mNamnrad">
+      <label for="mNamn">Ditt namn</label>
+      <input id="mNamn" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">
+    </form>
     <div data-sida="start">
       <button id="mFortsatt" class="stor gul">Fortsätt</button>
       <button id="mDatorn" class="stor gul">Spela mot datorn</button>
@@ -839,7 +848,7 @@ function bollLandade() {
   }
   if (vinnare === du) poang.du++; else poang.datorn++;
   langstaDuell = Math.max(langstaDuell, duellSlag);
-  meddelande = (meddelande + " Poäng till " + (vinnare === du ? "dig!" : datorn.namn.toLowerCase() + "!")).trim();
+  meddelande = (meddelande + " Poäng till " + (vinnare === du ? "dig!" : (kompis ? datorn.namn : "datorn") + "!")).trim();
   servare = vinnare;
   hurra = vinnare === du ? 1.4 : 0;
   ljud(vinnare === du ? "jubel" : "suck");
@@ -1348,30 +1357,59 @@ function text(t, x, y, storlek, farg, justering = "center") {
   ctx.fillText(t, x, y);
 }
 
+// Ställningen, en rad per spelare och en kolumn per set. Används av tavlan och av tv-apparaterna i hallen.
+// Den gula spelaren står först på båda skärmarna.
+function stallning() {
+  const kolumner = setSiffror.map((s) => s.split("–"));
+  const settSlut = lage === "slut" || setSlut;                // då är setet redan med bland de klara
+  if (!settSlut) kolumner.push([poang.du, poang.datorn]);
+  const rader = [du, datorn].map((p, i) => ({ namn: p.namn, farg: p.farg, tal: kolumner.map((k) => String(k[i])), servar: servare === p && lage !== "slut" }));
+  if (kompis && kompis.gast) rader.reverse();
+  return { rader, pagar: !settSlut };
+}
+
+// Resultattavlan ligger i vänstra hörnet, bredvid tillbakaknappen
+const tillbakaknapp = document.querySelector(".tillbaka");
+let tavlaX = 8, tavlaY = 8;
+function placeraTavlan() {
+  const r = tillbakaknapp && tillbakaknapp.getBoundingClientRect();
+  if (r && r.width) { tavlaX = r.right + 8; tavlaY = r.top; }
+}
+addEventListener("resize", () => setTimeout(placeraTavlan, 50));
+placeraTavlan();
+
 function ritaPoang() {
-  const x = bredd / 2, y = 10;
-  ctx.fillStyle = "rgba(0,0,0,0.5)";
-  ctx.beginPath();
-  ctx.rect(x - 118 * ui, y, 236 * ui, (duellSlag > 1 ? 68 : 46) * ui);
-  ctx.fill();
-  text(poang.du, x - 32 * ui, y + 34 * ui, 30, du.farg);
-  text("–", x, y + 33 * ui, 26, "#fff");
-  text(poang.datorn, x + 32 * ui, y + 34 * ui, 30, datorn.farg);
-  text("DU", x - 78 * ui, y + 24 * ui, 14, du.farg);
-  text(datorn.namn.toUpperCase(), x + 77 * ui, y + 24 * ui, 13, datorn.farg);
-  // en prick för varje set man måste vinna, ifylld när man har vunnit det
-  for (const [p, antal, mitt] of [[du, vunnaSet.du, x - 78 * ui], [datorn, vunnaSet.datorn, x + 77 * ui]]) {
-    for (let i = 0; i < INST.vinstSet; i++) {
-      ctx.beginPath();
-      ctx.arc(mitt + (i - (INST.vinstSet - 1) / 2) * 14 * ui, y + 36 * ui, 4 * ui, 0, Math.PI * 2);
-      ctx.fillStyle = i < antal ? p.farg : "rgba(255,255,255,0.18)";
-      ctx.fill();
-      ctx.strokeStyle = p.farg;
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-    }
+  const { rader, pagar } = stallning();
+  const m = Math.max(ui, 0.95);                               // läsbar även på en liten mobil
+  const x = tavlaX, y = tavlaY, rad = 25 * m, kol = 27 * m, antal = rader[0].tal.length;
+  ctx.font = "bold " + 15 * m + "px system-ui, sans-serif";
+  const namnBredd = Math.min(130 * m, Math.max(70 * m, ...rader.map((r) => ctx.measureText(r.namn).width)));
+  const siffror = x + namnBredd + 30 * m, slut = siffror + antal * kol + 4 * m, hojden = rad * 2 + 6 * m;
+  ctx.fillStyle = "rgba(0,0,0,0.6)";
+  ctx.fillRect(x, y, slut - x, hojden);
+  if (pagar) {                                                // setet som spelas nu är lite ljusare
+    ctx.fillStyle = "rgba(255,255,255,0.16)";
+    ctx.fillRect(siffror + (antal - 1) * kol, y, kol + 4 * m, hojden);
   }
-  if (duellSlag > 1) text("Bollduell: " + duellSlag + "   Längsta: " + Math.max(langstaDuell, duellSlag), x, y + 60 * ui, 13, "#e8edf3");
+  rader.forEach((r, i) => {
+    const topp = y + 3 * m + i * rad, bas = topp + 18 * m;
+    ctx.fillStyle = r.farg;                                   // tröjans färg
+    ctx.fillRect(x, topp + 2 * m, 5 * m, rad - 4 * m);
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold " + 15 * m + "px system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(r.namn, x + 12 * m, bas, namnBredd);
+    if (r.servar) { ctx.beginPath(); ctx.arc(x + namnBredd + 21 * m, topp + rad / 2, 3 * m, 0, 7); ctx.fill(); }
+    ctx.textAlign = "center";
+    r.tal.forEach((t, k) => {
+      ctx.font = (pagar && k === antal - 1 ? "bold " : "") + 18 * m + "px system-ui, sans-serif";
+      ctx.fillText(t, siffror + (k + 0.5) * kol + 2 * m, bas + m);
+    });
+  });
+  if (duellSlag > 1) text("Bollduell: " + duellSlag + "   Längsta: " + Math.max(langstaDuell, duellSlag), x, y + hojden + 17 * ui, 12, "#e8edf3", "left");
+  if (kompis && lage === "serve" && poang.du + poang.datorn + setSiffror.length === 0) {
+    text(rader[0].namn + " mot " + rader[1].namn, bredd / 2, y + hojden + 30 * ui, 20, "#fff");
+  }
 }
 
 function ritaRop() {

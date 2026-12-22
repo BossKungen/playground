@@ -11,7 +11,7 @@
 //  1. Direkt mellan enheterna (WebRTC, med PeerJS). Snabbast.
 //  2. Via en öppen meddelandetjänst på internet (MQTT). Den fungerar även när
 //     nätverket stoppar den direkta vägen, och är reserv om den bryts.
-//  Det enda som skickas är spelet: platser, slag och poäng.
+//  Det enda som skickas är spelet: platser, slag och poäng, och namnen i låst form.
 // =====================================================================
 (function () {
   const VERSION = 1;               // båda måste ha samma, annars räknar spelen olika
@@ -33,6 +33,7 @@
   function visaSida(namn) {
     for (const d of meny.querySelectorAll("[data-sida]")) d.classList.toggle("visa", d.dataset.sida === namn);
     $("mFortsatt").style.display = harSpelat ? "" : "none";
+    $("mNamnrad").style.display = namn === "slut" || namn === "vard" ? "none" : "";
   }
   function oppnaMeny(sida) {
     menyOppen = true;
@@ -52,8 +53,21 @@
     datorn.namn = namn;
     du.farg = blaDu ? BLA : GUL;
     datorn.farg = blaDu ? GUL : BLA;
-    if (modeller) modeller.lag(blaDu, namn.toUpperCase());
+    if (modeller) modeller.lag(blaDu, du.namn.toUpperCase(), namn.toUpperCase());
   }
+
+  // Ditt namn. Man får ett från början, till exempel Player31212, och kan byta det i menyn.
+  const NAMNLANGD = 14;
+  const stadaNamn = (t) => Array.from(String(t).replace(/[\p{C}\p{Z}\s]+/gu, " ").trim()).slice(0, NAMNLANGD).join("").trim();
+  function sparaNamn(t) {
+    du.namn = stadaNamn(t) || "Player" + (10000 + Math.floor(Math.random() * 90000));
+    $("mNamn").value = du.namn;
+    try { localStorage.setItem("badminton3d-namn", du.namn); } catch (fel) {}
+    bytMotstandare(datorn.namn, du.farg === BLA);
+    if (rum) rum.skickaNamn();
+  }
+  $("mNamn").onchange = () => sparaNamn($("mNamn").value);
+  $("mNamnrad").onsubmit = (e) => { e.preventDefault(); $("mNamn").blur(); };
 
   $("menyKnapp").onclick = () => { $("menyKnapp").blur(); oppnaMeny(kompis ? "match" : "start"); };
   $("mFortsatt").onclick = $("mTillbaka").onclick = stangMeny;
@@ -274,6 +288,39 @@
       }
     }
 
+    // ---------- namnen ----------
+    // Reservvägen är öppen för alla, så namnen låses med en nyckel som bara de två skärmarna kan räkna ut.
+    // Kan webbläsaren inte låsa skickas inget namn, och då står det "Kompisen".
+    const EC = { name: "ECDH", namedCurve: "P-256" }, lasare = window.crypto && crypto.subtle;
+    const tillText = (b) => btoa(String.fromCharCode(...new Uint8Array(b)));
+    const franText = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+    let minNyckel = null, delad = null;
+    function bytNycklar() {
+      delad = null;
+      minNyckel = lasare ? lasare.generateKey(EC, false, ["deriveKey"]) : null;
+      if (!minNyckel) return;
+      const vem = den;
+      minNyckel.then((n) => lasare.exportKey("raw", n.publicKey)).then((k) => { if (!stangd && den === vem) handelse({ t: "nyckel", k: tillText(k) }); }).catch(() => {});
+    }
+    async function skickaNamn() {
+      if (!delad) return;
+      const vem = den, iv = crypto.getRandomValues(new Uint8Array(12));
+      try {
+        const last = await lasare.encrypt({ name: "AES-GCM", iv }, await delad, new TextEncoder().encode(du.namn.padEnd(NAMNLANGD)));
+        if (!stangd && den === vem) handelse({ t: "namn", i: tillText(iv), d: tillText(last) });
+      } catch (fel) {}
+    }
+    async function lasNamn(m) {
+      const vem = den;
+      try {
+        const ren = await lasare.decrypt({ name: "AES-GCM", iv: franText(m.i) }, await delad, franText(m.d));
+        const namn = stadaNamn(new TextDecoder().decode(ren));
+        if (stangd || den !== vem || !namn) return;
+        meddelande = meddelande.replace(datorn.namn, () => namn);
+        bytMotstandare(namn, !vard);
+      } catch (fel) {}
+    }
+
     // ---------- matchen ----------
     let matchNr = 0;
     function borjaMatch() {
@@ -283,6 +330,7 @@
       senastHort = nu();
       bytMotstandare("Kompisen", !vard);
       kompis = spel;
+      bytNycklar();
       harSpelat = false;
       nyMatch(vard ? du : datorn);
       stangMeny();
@@ -361,11 +409,20 @@
         bollLandade();
       },
       match(m) { if (m.m === matchNr + 1) { matchNr++; nyMatch(vard ? du : datorn); } },
-      hejda() { avsluta("Din kompis har lämnat matchen."); },
+      nyckel(m) {
+        if (!minNyckel || typeof m.k !== "string") return;
+        delad = minNyckel.then((n) => lasare.importKey("raw", franText(m.k), EC, false, [])
+          .then((k) => lasare.deriveKey({ name: "ECDH", public: k }, n.privateKey, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"])));
+        delad.catch(() => {});
+        skickaNamn();
+      },
+      namn(m) { if (delad && typeof m.i === "string" && typeof m.d === "string") lasNamn(m); },
+      hejda() { avsluta(datorn.namn + " har lämnat matchen."); },
     };
 
     // Det här använder spelet i index.html
     const spel = {
+      gast: !vard,
       slog(typ, hoppade) {
         handelse({ t: "slag", typ, h: hoppade, n: duellSlag, r: du.traff.map(r2), b: [boll.x, boll.y, boll.z, boll.vx, boll.vy, boll.vz].map((v) => Math.round(v * 1e4) / 1e4) });
         // Kompisens svar är framme lite efter att bollen är det. Bollen får flyga så mycket långsammare.
@@ -390,8 +447,8 @@
       vantar() {
         const tyst = nu() - senastHort;
         const vantar = denGomd || tyst > 2500;
-        $("vantar").textContent = !vantar ? "" : tyst > 15000 ? "Kompisen verkar ha tappat kontakten. Tryck på ☰ för att lämna matchen." :
-          denGomd ? "Kompisen tittar på något annat. Matchen väntar …" : "Väntar på kompisen …";
+        $("vantar").textContent = !vantar ? "" : tyst > 15000 ? datorn.namn + " verkar ha tappat kontakten. Tryck på ☰ för att lämna matchen." :
+          denGomd ? datorn.namn + " tittar på något annat. Matchen väntar …" : "Väntar på " + datorn.namn + " …";
         return vantar;
       },
       // för felsökning
@@ -421,6 +478,7 @@
     }, 50);
 
     rum = {
+      skickaNamn,
       lamna() { handelse({ t: "hejda" }); avsluta(""); },
       stang() {
         stangd = true;
@@ -438,6 +496,9 @@
   // ===================================================================
   //  STARTA
   // ===================================================================
+  let sparat = "";
+  try { sparat = localStorage.getItem("badminton3d-namn") || ""; } catch (fel) {}
+  sparaNamn(sparat);
   oppnaMeny("start");
   const inbjudan = new URLSearchParams(location.search).get("rum");      // kom hit via QR-koden
   if (/^\d{5}$/.test(inbjudan || "")) oppnaRum(inbjudan, false);
