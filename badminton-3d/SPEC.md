@@ -67,7 +67,6 @@ Slå när bollen är precis utom räckhåll, så kastar sig spelaren. Räddninge
 
 ## Idéer för nästa steg
 - Lätt, medel och svår
-- Turnering mot motståndare med olika spelstil
 
 ## Två spelare
 - Menyn frågar om man vill spela mot datorn eller mot en annan spelare. Knappen ☰ öppnar menyn igen.
@@ -78,6 +77,16 @@ Slå när bollen är precis utom räckhåll, så kastar sig spelaren. Räddninge
 - Smasharna är lite långsammare än mot datorn (`kompisSmash`).
 - Skärmarna pratar **direkt** med varandra (WebRTC via PeerJS) och har en **reservväg** via öppna meddelandetjänster (MQTT: EMQX och HiveMQ). Reservvägen behövs när nätverket stoppar den direkta. Tjänsterna är gratis och öppna, så inget annat än platser, slag, poäng och de låsta namnen skickas, och de har inga garantier.
 - Allt om detta finns i `kompis.js`.
+
+## Cup
+- Välj **Spela cup** i menyn, och sedan mot datorn eller med kompisar.
+- **Mot datorn:** du och sju motståndare. De är olika bra och har olika spelstil: någon smashar ofta, någon missar nästan aldrig och någon siktar dit du inte står. Den första är en av de lättare.
+- **Med kompisar:** två till åtta spelare på varsin skärm. De går med som i en vanlig match, med QR-koden eller siffrorna. Datorn fyller tomma platser upp till fyra eller åtta.
+- När cupen startar visas lottningen. Sedan spelas match efter match, och flera matcher kan pågå samtidigt. Den som väntar eller är utslagen ser ställningen i cupträdet.
+- Den som lämnar en match förlorar den. Den som är borta i en minut mitt i en match, eller i 90 sekunder när matchen ska börja, förlorar också.
+- Laddar man om sidan kan man välja **Fortsätt cupen** i två timmar. Matchen man var i börjar då om från 0–0.
+- Skärmen som startade cupen håller reda på allt och måste vara igång hela tiden.
+- Cupen finns i `cup.js`. Motståndarnas styrka sätts i `sattNiva`.
 
 ## Repriser
 - Datorn väljer vinkel efter vad som hände: hoppsmash som vann poängen från sidan vid nätet, räddning lågt vid golvet (bland de fyra sista slagen oavsett vem som vann, eller tidigare om räddaren vann poängen), lång bollduell (minst 15 slag) med en kamera som åker med bollen, och matchboll från sidan och sedan bakom vinnaren.
