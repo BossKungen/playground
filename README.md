@@ -33,10 +33,19 @@ playground/
 ├── skuggbadminton/
 │   ├── index.html      ← Skuggbadminton
 │   └── SPEC.md         ← planen för spelet
-└── coin-battle/
-    ├── index.html      ← den stora skärmen (spelplanen)
-    ├── spelare.html    ← handkontrollen i mobilen
-    ├── arena.js        ← arenan, ritad med tecken
+├── coin-battle/
+│   ├── index.html      ← den stora skärmen (spelplanen)
+│   ├── spelare.html    ← handkontrollen i mobilen
+│   ├── arena.js        ← arenan, ritad med tecken
+│   ├── lib/            ← PeerJS och en QR-kodsgenerator (MIT-licens)
+│   └── SPEC.md         ← planen för spelet
+└── minispelskaos/
+    ├── index.html      ← den stora skärmen (skarm.js styr den)
+    ├── spelare.html    ← handkontrollen i mobilen (kontroll.js styr den)
+    ├── installningar.js ← alla siffror man kan ändra
+    ├── natverk.js      ← så hittar mobilerna och skärmen varandra
+    ├── rit.js          ← ritverktyg, figurer och ljud
+    ├── spel/           ← ett minispel per fil
     ├── lib/            ← PeerJS och en QR-kodsgenerator (MIT-licens)
     └── SPEC.md         ← planen för spelet
 ```
@@ -183,3 +192,15 @@ Ett partyspel för upp till 5 spelare. Spelet syns på datorn, och varje spelare
 - **Spela med tangentbordet** (piltangenter + mellanslag) på datorn för att testa själv
 
 **Hur det fungerar:** mobilerna och datorn pratar direkt med varandra med **WebRTC** via biblioteket [PeerJS](https://peerjs.com). PeerJS gratisserver hjälper dem bara att hitta varandra. Alla behöver internet. Vissa nätverk, till exempel skolans, kan blockera det. Rita nya arenor i `coin-battle/arena.js`.
+
+---
+
+## 🎉 Minispelskaos
+
+Ett partyspel för upp till 6 spelare: fem snabba minispel med topplista efter varje. Se `minispelskaos/SPEC.md`.
+
+1. Öppna Minispelskaos på datorn eller en surfplatta. En QR-kod och fem siffror visas.
+2. Kompisarna skannar koden med mobilen, skriver sitt namn och trycker *Gå med*.
+3. Tryck **Starta**.
+
+Minispelen är Stoppa klockan, Färgföljden, Rulla nära kanten, Färgjakten och Snöbollskriget. Sista spelet ger dubbla poäng. Alla behöver internet.
