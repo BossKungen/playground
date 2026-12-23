@@ -39,7 +39,7 @@ I *Rulla nära kanten* är banan olika trög varje gång man spelar, men lika f�
 - **Svampar:** alla har tre. Den som springer på någon annans svamp sitter fast och är snurrig i 1,5 sekunder. Ens egna är ofarliga, och man kan inte lägga dem nära start, flaggor eller mål.
 - Ramlar man börjar man om från den senaste gula flaggan. Slem och taggar knuffar en bakåt.
 - Loppet tar slut 20 sekunder efter att den första har gått i mål, eller efter 75 sekunder. Den som inte hinner fram placeras efter hur långt man kom.
-- Banan **Svampskogen** ligger i `spel/loppbanor.js`. Nya banor i `platforms/banor.js`, från bana 3, kommer med automatiskt.
+- Banorna ligger i `platforms/banor.js`. **Svampskogen** är bana 3, och nya banor efter den kommer med automatiskt.
 
 ## Tekniken
 - Mobilerna hittar den stora skärmen på två sätt samtidigt, som i Badminton 3D: direkt (PeerJS) och via öppna meddelandetjänster (EMQX och HiveMQ) när nätverket stoppar den direkta vägen. Alla behöver internet.

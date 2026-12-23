@@ -13,7 +13,7 @@ const kompisar = (function () {
     poang: [6, 5, 4, 3, 2, 1],
   };
   const NATET = "https://bosskungen.github.io/playground/platforms/index.html";
-  const VAGAR = [...BANOR, ...LOPPBANOR.filter((b) => !BANOR.includes(b))];
+  const VAGAR = BANOR;
   const nu = natverk.nu, $ = (id) => document.getElementById(id), ruta = $("kompisRuta");
   const sv = (v) => v.toFixed(1).replace(".", ",");
 
