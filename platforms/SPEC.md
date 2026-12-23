@@ -62,7 +62,10 @@ Banorna ritas med tecken i filen `banor.js`. Varje rad är en rad i banan:
 | `@` | Start |
 | mellanslag | Luft. Ett mellanrum i marken blir ett hål. |
 
-En ny bana är en ny lista med rader i `banor.js`.
+En ny bana är en ny lista med rader i `banor.js`. Den måste ha en start `@` och ett mål `|`.
+
+### Välja bana
+På startsidan väljer man vilken bana man börjar på, med ← och → eller genom att trycka på pilarna. Sedan fortsätter spelet med nästa bana. Valet finns kvar när sidan laddas om, så att det går snabbt att testa en egen bana.
 
 ### Svårare hinder
 | Tecken | Blir i spelet |

@@ -165,7 +165,9 @@ Ett modernt plattformsspel med grafik från [Kenney](https://www.kenney.nl) (New
 - Blått isblock: undvik det! Du fryser och tappar hälften av dina mynt
 - Kontrollpunkt mitt i varje bana, och tidsbonus vid målflaggan
 
-**Rita egna banor** i `platforms/banor.js`. Varje tecken är en ruta: `=` mark, `o` mynt, `E` fiende, `F` frysfiende, `K` kontrollpunkt, `|` mål, `@` start, `b` buske, `g` gräs, `m` svamp. Svårare hinder: `x` rasande platta, `S` studsmatta, `<` `>` rörlig plattform, `^` taggar, `B` flygande bi.
+**Välj bana** på startsidan med ← och →, eller tryck på pilarna.
+
+**Rita egna banor** i `platforms/banor.js`. Banan måste ha en start `@` och ett mål `|`. Varje tecken är en ruta: `=` mark, `o` mynt, `E` fiende, `F` frysfiende, `K` kontrollpunkt, `|` mål, `@` start, `b` buske, `g` gräs, `m` svamp. Svårare hinder: `x` rasande platta, `S` studsmatta, `<` `>` rörlig plattform, `^` taggar, `B` flygande bi.
 
 **Spela med kompisar:** upp till sex spelare på samma bana, var och en på sin egen skärm. Tryck på *Spela med kompisar* på startsidan.
 
@@ -211,4 +213,4 @@ Ett partyspel för upp till 6 spelare: sex snabba minispel med topplista efter v
 Minispelen är Stoppa klockan, Färgföljden, Rulla nära kanten, Färgjakten, Kapplöpningen och Snöbollskriget. Sista spelet ger dubbla poäng. Alla behöver internet.
 
 ## När du ändrar i flera filer samtidigt
-Webbläsaren sparar gamla skriptfiler en stund. Blandas de med nya kan spelet bli tomt. Därför har skripten i Platforms och Minispelskaos ett versionsnummer, till exempel `kompisar.js?v=20`. Höj numret i `platforms/index.html`, `minispelskaos/index.html` och `minispelskaos/spelare.html` när du ändrar i en av skriptfilerna.
+Webbläsaren sparar gamla skriptfiler en stund. Blandas de med nya kan spelet bli tomt. Därför har skripten i Platforms och Minispelskaos ett versionsnummer, till exempel `kompisar.js?v=21`. Höj numret i `platforms/index.html`, `minispelskaos/index.html` och `minispelskaos/spelare.html` när du ändrar i en av skriptfilerna.

@@ -13,6 +13,8 @@
 //    mellanslag = luft (ett mellanrum i marken blir ett hål)
 //
 //  Ny bana? Kopiera en bana, ändra namnet och rita om den!
+//  Banan måste ha en start @ och ett mål |, annars går den inte att klara.
+//  Testa den direkt: välj banan med pilarna på startsidan i Platforms.
 // =====================================================================
 const BANOR = [
   {
