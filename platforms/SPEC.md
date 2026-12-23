@@ -9,7 +9,7 @@ Ett modernt plattformsspel där du springer, hoppar, samlar mynt och undviker fi
 - **Modern grafik** från Kenneys gratispaket **New Platformer Pack** (licens CC0, alltså fritt att använda).
 - Banan är längre än skärmen, så **skärmen följer med figuren** när man springer.
 - Mjuka rörelser: figuren rör sig fritt och inte ruta för ruta.
-- Överst: mynt, liv, poäng och vilken bana man är på.
+- Överst: mynt, liv, poäng och vilken bana man är på, till exempel "Bana 1/3".
 
 ## Styrning
 | Dator | Mobil | Vad händer |
@@ -68,7 +68,7 @@ En ny bana är en ny lista med rader i `banor.js`.
 | Tecken | Blir i spelet |
 |---|---|
 | `x` | **Rasande platta:** skakar när man landar och faller efter en halv sekund. Kommer tillbaka efter tre |
-| `S` | **Studsmatta:** landa på den för att flyga högt |
+| `S` | **Studsmatta:** hoppa eller gå på den för att flyga högt |
 | `<` och `>` | **Rörlig plattform** som åker fram och tillbaka mellan tecknen |
 | `^` | **Taggar:** man kastas bakåt och tappar tre mynt |
 | `B` | **Flygande bi:** landa ovanpå för att studsa långt. Från sidan förlorar man ett liv |

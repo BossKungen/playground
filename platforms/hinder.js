@@ -4,7 +4,7 @@
 //
 //  Tecknen i banorna:
 //    x       rasande platta (skakar när man landar, och faller sedan)
-//    S       studsmatta (landa på den för att flyga högt)
+//    S       studsmatta (hoppa eller gå på den för att flyga högt)
 //    <   >   en rörlig plattform åker fram och tillbaka mellan < och >
 //    ^       taggar
 //    B       flygande bi (landa ovanpå för att studsa långt)
@@ -14,7 +14,7 @@ const HINDER = (function () {
   const H = {
     skakTid: 0.5,          // sekunder en platta skakar innan den faller
     borta: 3,              // sekunder innan den kommer tillbaka
-    studsKraft: 1400,      // hur högt studsmattan skickar en
+    studsKraft: 1550,      // hur högt studsmattan skickar en
     biStuds: 1100,         // hur högt man studsar på ett bi
     biHojd: 44,            // hur mycket biet guppar upp och ner
     plattformFart: 150,    // den rörliga plattformens fart
@@ -72,7 +72,9 @@ const HINDER = (function () {
     }
     for (const m of h.mattor) {
       if (m.tryckt > 0) m.tryckt -= dt;
-      if (over(m.x, 18) && s.vy > 0 && foreY <= m.y - 30 && s.y >= m.y - 40) {
+      const landarPa = s.vy > 0 && foreY <= m.y - 30 && s.y >= m.y - 40;
+      const garPa = s.paMarken && s.y > m.y - 40 && s.y <= m.y;       // man studsar även om man bara går på den
+      if (over(m.x, 18) && (landarPa || garPa)) {
         s.y = m.y - 40; s.vy = -H.studsKraft; s.paMarken = false; s.hoppKvar = 1; s.luftTid = 1;
         m.tryckt = 0.25;
         nar.studs();
