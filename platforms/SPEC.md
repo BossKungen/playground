@@ -63,6 +63,26 @@ Banorna ritas med tecken i filen `banor.js`. Varje rad är en rad i banan:
 
 En ny bana är en ny lista med rader i `banor.js`.
 
+### Svårare hinder
+| Tecken | Blir i spelet |
+|---|---|
+| `x` | **Rasande platta:** skakar när man landar och faller efter en halv sekund. Kommer tillbaka efter tre |
+| `S` | **Studsmatta:** landa på den för att flyga högt |
+| `<` och `>` | **Rörlig plattform** som åker fram och tillbaka mellan tecknen |
+| `^` | **Taggar:** man kastas bakåt och tappar tre mynt |
+| `B` | **Flygande bi:** landa ovanpå för att studsa långt. Från sidan förlorar man ett liv |
+
+Hindren finns i `hinder.js`, med sina inställningar högst upp.
+
+## Spela med kompisar
+- Upp till **sex spelare** på samma bana, **var och en på sin egen skärm**. En startar ett rum, och de andra skannar QR-koden eller skriver de fem siffrorna.
+- Man väljer mellan alla banor och **Svampskogen**, som också finns i Minispelskaos.
+- De andra syns som genomskinliga figurer. Man springer igenom varandra.
+- Alla har **tre svampar** att lägga ut (S på tangentbordet). De andra fastnar och blir snurriga i 1,5 sekunder.
+- Liven räknas inte. Ramlar man börjar man om från den senaste flaggan.
+- Först i mål får 6 poäng, sedan 5, 4, 3, 2 och 1. Poängen läggs ihop bana för bana.
+- Koden finns i `kompisar.js` och `flera.js`, och nätverket är samma som i Minispelskaos.
+
 ## Poäng
 | Vad | Poäng |
 |---|---|
@@ -83,7 +103,7 @@ En ny bana är en ny lista med rader i `banor.js`.
 
 ## Idéer till version 2 (inte nu)
 - Fler banor, ritade av dig
-- Nya tecken: studsmatta, rörliga plattformar, spikar, nycklar och dörrar
-- Fler fiendetyper, till exempel en som flyger
+- Nya tecken: nycklar och dörrar
+- Fler fiendetyper
 - Musik
 - En baneditor där man ritar banor med musen

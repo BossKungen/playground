@@ -24,6 +24,7 @@ const nat = natverk.vard(kod, {
     spelare.push(s);
     ljud("med");
     visaVila(s);
+    skickaNamnen();
     ritaLobby();
     return true;
   },
@@ -31,7 +32,7 @@ const nat = natverk.vard(kod, {
     const s = spelare.find((x) => x.gast === g);
     if (!s) return;
     s.namn = namn;
-    if (!spelar(s)) visaVila(s);
+    skickaNamnen();
     ritaLobby();
   },
   handelse(g, m) {
@@ -39,15 +40,16 @@ const nat = natverk.vard(kod, {
     if (s && lage === "spel" && medspelare.includes(s)) spelet.handelse(s, m);
   },
 });
-const spelar = (s) => lage === "spel" && medspelare.includes(s);
 
 function taBort(s) {
   spelare = spelare.filter((x) => x !== s);
   nat.taBort(s.gast);
+  skickaNamnen();
   ritaLobby();
 }
-// Varje vy talar också om vem man är, så att mobilen kan visa namn och färg
-function visa(s, vy) { if (spelare.includes(s)) nat.visa(s.gast, { ...vy, jag: { namn: s.namn, nr: s.nr } }); }
+// Varje vy talar också om vilken figur man har. Namnen skickas för sig, låsta.
+function skickaNamnen() { nat.namn(Object.fromEntries(spelare.map((s) => [s.nr, s.namn]))); }
+function visa(s, vy) { if (spelare.includes(s)) nat.visa(s.gast, { ...vy, jag: s.nr }); }
 // Det som mobilen visar när man inte spelar
 function visaVila(s) {
   if (lage === "lobby") visa(s, { s: "lobby" });
@@ -157,6 +159,9 @@ function startaSpelet() {
   let klart = false;
   spelet = program[programNr].skapa(medspelare, {
     nu, borta, visa,
+    plats: (s) => (spelare.includes(s) ? nat.plats(s.gast) : null),
+    direkt: (s) => spelare.includes(s) && nat.direkt(s.gast),
+    sand(s, m) { if (spelare.includes(s)) nat.sand(s.gast, m); },
     spak: (s) => (spelare.includes(s) ? nat.spak(s.gast) : [0, 0]),
     vibrera(s, m) { if (spelare.includes(s)) nat.vibrera(s.gast, m); },
     slut(resultat) { if (!klart) { klart = true; visaTavlan(resultat); } },
