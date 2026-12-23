@@ -27,6 +27,9 @@ playground/
 ├── platforms/
 │   ├── index.html      ← Platforms
 │   ├── banor.js        ← banorna, ritade med tecken
+│   ├── hinder.js       ← de svårare hindren
+│   ├── kompisar.js     ← spela flera, på varsin skärm
+│   ├── flera.js        ← de andra spelarna och svamparna
 │   ├── grafik/         ← bilder från Kenney (CC0)
 │   ├── ljud/           ← ljud från Kenney (CC0)
 │   └── SPEC.md         ← planen för spelet
@@ -162,7 +165,9 @@ Ett modernt plattformsspel med grafik från [Kenney](https://www.kenney.nl) (New
 - Blått isblock: undvik det! Du fryser och tappar hälften av dina mynt
 - Kontrollpunkt mitt i varje bana, och tidsbonus vid målflaggan
 
-**Rita egna banor** i `platforms/banor.js`. Varje tecken är en ruta: `=` mark, `o` mynt, `E` fiende, `F` frysfiende, `K` kontrollpunkt, `|` mål, `@` start, `b` buske, `g` gräs, `m` svamp.
+**Rita egna banor** i `platforms/banor.js`. Varje tecken är en ruta: `=` mark, `o` mynt, `E` fiende, `F` frysfiende, `K` kontrollpunkt, `|` mål, `@` start, `b` buske, `g` gräs, `m` svamp. Svårare hinder: `x` rasande platta, `S` studsmatta, `<` `>` rörlig plattform, `^` taggar, `B` flygande bi.
+
+**Spela med kompisar:** upp till sex spelare på samma bana, var och en på sin egen skärm. Tryck på *Spela med kompisar* på startsidan.
 
 ---
 
@@ -197,10 +202,10 @@ Ett partyspel för upp till 5 spelare. Spelet syns på datorn, och varje spelare
 
 ## 🎉 Minispelskaos
 
-Ett partyspel för upp till 6 spelare: fem snabba minispel med topplista efter varje. Se `minispelskaos/SPEC.md`.
+Ett partyspel för upp till 6 spelare: sex snabba minispel med topplista efter varje. Se `minispelskaos/SPEC.md`.
 
 1. Öppna Minispelskaos på datorn eller en surfplatta. En QR-kod och fem siffror visas.
 2. Kompisarna skannar koden med mobilen, skriver sitt namn och trycker *Gå med*.
 3. Tryck **Starta**.
 
-Minispelen är Stoppa klockan, Färgföljden, Rulla nära kanten, Färgjakten och Snöbollskriget. Sista spelet ger dubbla poäng. Alla behöver internet.
+Minispelen är Stoppa klockan, Färgföljden, Rulla nära kanten, Färgjakten, Kapplöpningen och Snöbollskriget. Sista spelet ger dubbla poäng. Alla behöver internet.

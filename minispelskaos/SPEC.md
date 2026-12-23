@@ -1,7 +1,7 @@
 # Minispelskaos – spec, version 1
 
 ## Idén i en mening
-Upp till **sex spelare** tävlar i **fem snabba minispel** på en gemensam stor skärm, med **mobilen eller surfplattan som handkontroll**. Det ska vara kul från 9 år och uppåt.
+Upp till **sex spelare** tävlar i **sex snabba minispel** på en gemensam stor skärm, med **mobilen eller surfplattan som handkontroll**. Det ska vara kul från 9 år och uppåt.
 
 ---
 
@@ -29,9 +29,17 @@ Man kan välja bort minispel i lobbyn. Kommer någon in mitt i är man med från
 | 🧠 **Färgföljden** | Kom ihåg färgerna och tryck dem i rätt ordning på tid. Först fyra färger, sedan en till för varje runda, men alltid bara rött, blått, gult och grönt. Fel = ute | Sist kvar |
 | 🎳 **Rulla nära kanten** | Håll in så växer mätaren, släpp så rullar bollen. Alla rullar samtidigt på banor bredvid varandra. Tre försök, över kanten räknas inte | Närmast kanten i sitt bästa försök |
 | 🎨 **Färgjakten** | Tryck när mobilen visar samma färg som den stora skärmen. Sex rundor. I de två sista står ett ord i en annan färg, och då är det textens färg som gäller | Flest poäng: snabbt ger mer, fel färg ger −50 |
+| 🏁 **Kapplöpningen** | Spring och hoppa på din egen skärm, på en bana med hinder. Den stora skärmen visar loppet som en tv-sändning. Lägg ut svampar som de andra fastnar i | Först till flaggan, men varje mynt drar av en halv sekund |
 | ☃️ **Snöbollskriget** | 45 sekunder. Mynt ger 1 poäng och en träff 2. Den som träffas blir yr en sekund och tappar upp till tre mynt som andra kan ta | Flest poäng |
 
 I *Rulla nära kanten* är banan olika trög varje gång man spelar, men lika för alla.
+
+## Kapplöpningen
+- **Hindren** är rasande plattor, studsmattor, rörliga plattformar, taggar och flygande bin. Var och en har sin egen kopia av banan, så plattorna rasar bara för en själv.
+- **Svampar:** alla har tre. Den som springer på någon annans svamp sitter fast och är snurrig i 1,5 sekunder. Ens egna är ofarliga, och man kan inte lägga dem nära start, flaggor eller mål.
+- Ramlar man börjar man om från den senaste gula flaggan. Slem och taggar knuffar en bakåt.
+- Loppet tar slut 20 sekunder efter att den första har gått i mål, eller efter 75 sekunder. Den som inte hinner fram placeras efter hur långt man kom.
+- Banan **Svampskogen** ligger i `spel/loppbanor.js`. Nya banor i `platforms/banor.js`, från bana 3, kommer med automatiskt.
 
 ## Tekniken
 - Mobilerna hittar den stora skärmen på två sätt samtidigt, som i Badminton 3D: direkt (PeerJS) och via öppna meddelandetjänster (EMQX och HiveMQ) när nätverket stoppar den direkta vägen. Alla behöver internet.

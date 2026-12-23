@@ -1,5 +1,6 @@
 // =====================================================================
-//  NÄTVERKET: en stor skärm och upp till sex handkontroller
+//  NÄTVERKET: en skärm som håller i spelet och upp till sex som är med
+//  Används i Minispelskaos och i Platforms för flera spelare.
 //
 //  De hittar varandra med en femsiffrig kod och två vägar samtidigt:
 //  1. Direkt mellan enheterna (WebRTC, med PeerJS). Snabbast.
@@ -15,7 +16,7 @@
 //    så att tryck kan tidsstämplas rätt även när nätet är långsamt.
 // =====================================================================
 const natverk = (function () {
-  const VERSION = 1;               // den stora skärmen och mobilen måste ha samma
+  const VERSION = 2;               // den stora skärmen och mobilen måste ha samma
   const SERVRAR = window.TESTSERVRAR || {
     peer: { config: { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun.cloudflare.com:3478" }] } },
     mqtt: ["wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt"],
@@ -29,7 +30,7 @@ const natverk = (function () {
     try { const m = JSON.parse(text); return arObjekt(m) ? m : null; } catch (fel) { return null; }
   }
 
-  // Namnen låses innan de skickas, eftersom reservvägen är öppen för alla.
+  // Namnen låses innan de skickas, åt båda hållen, eftersom reservvägen är öppen för alla.
   // Kan webbläsaren inte låsa skickas inget namn, och då heter man "Spelare 1".
   const EC = { name: "ECDH", namedCurve: "P-256" };
   const lasare = window.crypto && crypto.subtle;
@@ -46,16 +47,24 @@ const natverk = (function () {
     const k = await lasare.importKey("raw", franText(andras), EC, false, []);
     return lasare.deriveKey({ name: "ECDH", public: k }, par.hemlig, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
   }
+  async function lasIn(nyckel, sak) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const last = await lasare.encrypt({ name: "AES-GCM", iv }, await nyckel, new TextEncoder().encode(JSON.stringify(sak).padEnd(64)));
+    return { i: tillText(iv), d: tillText(last) };
+  }
+  async function lasUpp(nyckel, m) {
+    return JSON.parse(new TextDecoder().decode(await lasare.decrypt({ name: "AES-GCM", iv: franText(m.i) }, await nyckel, franText(m.d))));
+  }
   const NAMNLANGD = 12;
   const stadaNamn = (t) => Array.from(String(t).replace(/[\p{C}\p{Z}\s]+/gu, " ").trim()).slice(0, NAMNLANGD).join("").trim();
 
   // ===================================================================
   //  VÄG 1: DIREKT MELLAN ENHETERNA (PeerJS)
   // ===================================================================
-  function direktVag(kod, vard, taEmot) {
+  function direktVag(kod, vard, spel, taEmot) {
     let peer = null, stangd = false, forsok = 0;
     const linor = new Map();                 // lina → mobilens id
-    const id = "minispelskaos-" + kod;
+    const id = spel + "-" + kod;
     function lina(c) {
       c.on("open", () => linor.set(c, null));
       c.on("data", (text) => { const m = las(text); if (m) { if (vard && linor.has(c)) linor.set(c, m.f); taEmot(m); } });
@@ -143,7 +152,7 @@ const natverk = (function () {
     };
   }
 
-  const amne = (kod) => "playground-minispelskaos/" + kod + "/";
+  const amne = (spel, kod) => "playground-" + spel + "/" + kod + "/";
   function sandare(vagar, till, m, alla) {
     const text = JSON.stringify(m), oppna = vagar.filter((v) => v.oppen(till));
     for (const v of alla ? oppna : oppna.slice(0, 1)) v.skicka(till, text);
@@ -154,19 +163,32 @@ const natverk = (function () {
   //  svar.nyGast(gast) → false om det är fullt
   //  svar.namn(gast, namn), svar.handelse(gast, m)
   // ===================================================================
-  function vard(kod, svar) {
+  function vard(kod, svar, spel = "minispelskaos") {
     const gaster = new Map();
     const mittPar = nyttPar();
     const vagar = [];
     const skicka = (till, m, alla = false) => sandare(vagar, till, { till, ...m }, alla);
 
-    function skickaVy(g, alla) { g.vySkickad = nu(); skicka(g.id, { t: "svar", h: nu(), ok: g.inNr, vn: g.vyNr, vy: g.vy }, alla); }
+    function skickaVy(g, alla) { g.vySkickad = nu(); skicka(g.id, { t: "svar", h: nu(), ok: g.inNr, vn: g.vyNr, vy: g.vy, n: g.namnen }, alla); }
 
     async function lasNamn(g, m) {
       try {
-        const ren = await lasare.decrypt({ name: "AES-GCM", iv: franText(m.i) }, await g.nyckel, franText(m.d));
-        const namn = stadaNamn(new TextDecoder().decode(ren));
+        const namn = stadaNamn(await lasUpp(g.nyckel, m));
         if (namn && gaster.get(g.id) === g) svar.namn(g, namn);
+      } catch (fel) {}
+    }
+
+    // Allas namn, låsta med den här mobilens nyckel
+    let allaNamn = {};
+    async function laddaNamnen(g) {
+      if (!g.nyckel) return;
+      const nyckel = g.nyckel, namn = allaNamn;
+      try {
+        const last = await lasIn(nyckel, namn);
+        if (g.nyckel !== nyckel || allaNamn !== namn) return;
+        g.namnen = last;
+        g.vyNr++;
+        skickaVy(g, true);
       } catch (fel) {}
     }
 
@@ -180,11 +202,11 @@ const natverk = (function () {
         if (!svar.nyGast(g)) { gaster.delete(m.f); skicka(m.f, { t: "nej", varfor: "fullt" }, true); return; }
       }
       if (g.sida !== m.p) {                  // sidan i mobilen är ny eller omladdad
-        Object.assign(g, { sida: m.p, inNr: 0, fattVy: 0, spakTid: -Infinity, spak: [0, 0], nyckel: null });
+        Object.assign(g, { sida: m.p, inNr: 0, fattVy: 0, spakTid: -Infinity, platsTid: -Infinity, spak: [0, 0], plats: null, nyckel: null, namnen: undefined });
         g.hord = nu();
       }
       const par = await mittPar;
-      if (par && typeof m.k === "string" && !g.nyckel) { g.nyckel = delad(par, m.k); g.nyckel.catch(() => {}); }
+      if (par && typeof m.k === "string" && !g.nyckel) { g.nyckel = delad(par, m.k); g.nyckel.catch(() => {}); laddaNamnen(g); }
       skicka(m.f, { t: "valkommen", p: m.p, k: par && par.oppen }, true);
     }
 
@@ -196,6 +218,7 @@ const natverk = (function () {
       if (!g || g.sida !== m.p) { skicka(m.f, { t: "vem", p: m.p }); return; }     // be mobilen säga hej igen
       g.hord = nu();
       if (Array.isArray(m.s) && m.c > g.spakTid) { g.spakTid = m.c; g.spak = [tal(m.s[0], 1), tal(m.s[1], 1)]; }
+      if (Array.isArray(m.l) && m.l.length === 4 && !(m.c < g.platsTid)) { g.platsTid = m.c; g.plats = m.l.map((v) => Math.round(tal(v, 1e5))); }
       if (Number.isInteger(m.vn)) g.fattVy = Math.max(g.fattVy, m.vn);
       let nyaHandelser = false;
       if (Array.isArray(m.ut)) for (const h of m.ut) {
@@ -205,20 +228,24 @@ const natverk = (function () {
         if (h.t === "namn") lasNamn(g, h); else svar.handelse(g, h);
       }
       const s = { t: "svar", e: m.c, h: nu(), ok: g.inNr, vn: g.vyNr };
-      if (g.fattVy < g.vyNr && nu() - g.vySkickad > 250) { s.vy = g.vy; g.vySkickad = nu(); }
+      if (g.fattVy < g.vyNr && nu() - g.vySkickad > 250) { s.vy = g.vy; s.n = g.namnen; g.vySkickad = nu(); }
       skicka(g.id, s, nyaHandelser);
     }
 
-    vagar.push(direktVag(kod, true, taEmot),
-      ...SERVRAR.mqtt.map((a) => omvag(a, amne(kod) + "vard", (till) => amne(kod) + "gast/" + till, taEmot)));
+    vagar.push(direktVag(kod, true, spel, taEmot),
+      ...SERVRAR.mqtt.map((a) => omvag(a, amne(spel, kod) + "vard", (till) => amne(spel, kod) + "gast/" + till, taEmot)));
 
     // En vy som inte har kommit fram skickas igen, på alla vägar
-    setInterval(() => {
+    const takt = setInterval(() => {
       for (const g of gaster.values()) if (g.fattVy < g.vyNr && nu() - g.vySkickad > 300 && nu() - g.hord < 6000) skickaVy(g, true);
     }, 100);
 
     return {
       visa(g, vy) { g.vy = vy; g.vyNr++; skickaVy(g, false); },
+      namn(alla) { allaNamn = alla; for (const g of gaster.values()) laddaNamnen(g); },
+      sand(g, m) { skicka(g.id, { t: "sand", m }); },            // sådant som är gammalt om en stund skickas bara en gång
+      plats: (g) => g.plats,
+      stang() { clearInterval(takt); setTimeout(() => vagar.forEach((v) => v.stang()), 500); },
       vibrera(g, m) { skicka(g.id, { t: "vib", m }); },
       tyst: (g) => nu() - g.hord,
       spak: (g) => (nu() - g.hord < 1500 ? g.spak : [0, 0]),
@@ -230,14 +257,14 @@ const natverk = (function () {
 
   // ===================================================================
   //  HANDKONTROLLEN I MOBILEN
-  //  svar.vy(vy), svar.vibrera(m), svar.nej(varfor), svar.kontakt(true/false)
+  //  svar.vy(vy), svar.namn(namnen), svar.sand(m), svar.vibrera(m), svar.nej(varfor), svar.kontakt(true/false)
   // ===================================================================
-  function gast(kod, id, svar) {
+  function gast(kod, id, svar, spel = "minispelskaos") {
     let sida = slumpId();                    // nytt för varje gång man går med
     const borjan = nu();
     let vagar = [], stangd = false, inne = false, hord = 0, harKontakt = false;
     let ut = [], utNr = 0, vyNr = 0, spak = [0, 0], spakSkickad = "0,0", pulsad = 0, varv = 0;
-    let nyckel = null, namnet = "";
+    let nyckel = null, namnet = "", plats = null, senasteNamnen = "", senasteVy = "";
     const mittPar = nyttPar();
 
     // ---------- den stora skärmens klocka ----------
@@ -256,7 +283,7 @@ const natverk = (function () {
       if (!inne) return;
       pulsad = nu();
       spakSkickad = spak.join();
-      skicka({ t: "puls", c: nu(), vn: vyNr, s: spak, ut: ut.slice(0, 12).map((h) => h.m) }, alla);
+      skicka({ t: "puls", c: nu(), vn: vyNr, s: spak, l: plats || undefined, ut: ut.slice(0, 12).map((h) => h.m) }, alla);
     }
     function handelse(m) {
       m.nr = ++utNr;
@@ -266,14 +293,19 @@ const natverk = (function () {
     async function skickaNamn() {
       if (!nyckel || !namnet) return;
       try {
-        const iv = crypto.getRandomValues(new Uint8Array(12));
-        const last = await lasare.encrypt({ name: "AES-GCM", iv }, await nyckel, new TextEncoder().encode(namnet.padEnd(48)));
-        if (!stangd) handelse({ t: "namn", i: tillText(iv), d: tillText(last) });
+        const last = await lasIn(nyckel, namnet);
+        if (!stangd) handelse({ t: "namn", ...last });
       } catch (fel) {}
     }
     async function hej() {
       const par = await mittPar;
       skicka({ t: "hej", v: VERSION, k: par && par.oppen }, true);
+    }
+
+    async function lasNamnen(m) {
+      if (!nyckel || typeof m.d !== "string" || m.d === senasteNamnen) return;
+      senasteNamnen = m.d;
+      try { const n = await lasUpp(nyckel, m); if (!stangd && arObjekt(n) && svar.namn) svar.namn(n); } catch (fel) {}
     }
 
     async function taEmot(m) {
@@ -284,7 +316,7 @@ const natverk = (function () {
         if (!inne) return;
         inne = false;                        // börja om från början, som om sidan laddats om
         sida = slumpId();
-        ut = []; utNr = 0; vyNr = 0; nyckel = null;
+        ut = []; utNr = 0; vyNr = 0; nyckel = null; senasteVy = "";
         hej();
         return;
       }
@@ -301,21 +333,29 @@ const natverk = (function () {
       if (!inne) return;
       hord = nu();
       if (m.t === "vib") svar.vibrera(m.m);
+      if (m.t === "sand" && svar.sand && arObjekt(m.m)) svar.sand(m.m);
       if (m.t !== "svar") return;
       if (m.e) stall(m.e, m.h);
       if (Number.isInteger(m.ok)) ut = ut.filter((h) => h.m.nr > m.ok);
-      if (m.vy && m.vn > vyNr) { vyNr = m.vn; svar.vy(m.vy); puls(); }
+      if (!prov.length) return;              // vänta med vyn tills klockorna är ställda, den kommer igen
+      if (m.vn > vyNr && arObjekt(m.n)) lasNamnen(m.n);
+      if (m.vy && m.vn > vyNr) {
+        vyNr = m.vn;
+        const text = JSON.stringify(m.vy);          // samma vy kan komma igen med nya namn
+        if (text !== senasteVy) { senasteVy = text; svar.vy(m.vy); }
+        puls();
+      }
     }
 
-    vagar = [direktVag(kod, false, taEmot),
-      ...SERVRAR.mqtt.map((a) => omvag(a, amne(kod) + "gast/" + id, () => amne(kod) + "vard", taEmot))];
+    vagar = [direktVag(kod, false, spel, taEmot),
+      ...SERVRAR.mqtt.map((a) => omvag(a, amne(spel, kod) + "gast/" + id, () => amne(spel, kod) + "vard", taEmot))];
 
     const takt = setInterval(() => {
       varv++;
       if (!inne) { if (varv % 14 === 0) hej(); }
       else {
         const vantar = ut.length && nu() - ut[0].tid > 300, tyst = nu() - hord > 1200;
-        if (spak.join() !== spakSkickad || nu() - pulsad > (spakSkickad !== "0,0" || vantar ? 200 : prov.length < 6 ? 120 : 400)) puls(vantar || tyst || varv % 40 < 8);
+        if (spak.join() !== spakSkickad || nu() - pulsad > (plats ? 90 : spakSkickad !== "0,0" || vantar ? 200 : prov.length < 6 ? 120 : 400)) puls(vantar || tyst || varv % 40 < 8);
       }
       const k = inne && nu() - hord < 4000;
       if (k !== harKontakt) { harKontakt = k; svar.kontakt(k); }
@@ -324,6 +364,7 @@ const natverk = (function () {
     return {
       handelse,
       styr(x, y) { spak = [Math.round(x * 100) / 100, Math.round(y * 100) / 100]; },
+      plats(p) { plats = p; },             // [x, y, riktning, vad figuren gör], eller null
       byttNamn(n) { namnet = stadaNamn(n); if (inne) skickaNamn(); },
       vardTid: (t = nu()) => t + skillnad,
       inne: () => inne,

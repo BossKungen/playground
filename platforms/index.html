@@ -84,6 +84,41 @@
     background: #4caf50; color: #fff; border: none; border-radius: 8px;
   }
 
+  /* ---------- spela med kompisar ---------- */
+  #kSvamp { display: none; }
+  body.flera #kSvamp { display: block; }
+  body.flera:not(.pek) #pekKnappar { display: block; }
+  body.flera:not(.pek) #pekKnappar .vanster, body.flera:not(.pek) #kHoppa { display: none; }
+  #medKompisar {
+    position: fixed; left: 50%; bottom: 11svh; transform: translateX(-50%); z-index: 6; white-space: nowrap;
+    font: 800 clamp(15px, 3.4svh, 24px) system-ui, sans-serif; padding: 0.5em 1.2em; cursor: pointer;
+    background: #ffd23f; color: #1b2a3a; border: none; border-radius: 14px; box-shadow: 0 4px 0 #c9940c;
+  }
+  body.pek #medKompisar { bottom: 4svh; }
+  #kompisRuta {
+    position: fixed; inset: 0; z-index: 12; background: rgba(20, 30, 50, 0.97); overflow: auto; touch-action: pan-y;
+    display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 14px; padding: 20px; text-align: center;
+  }
+  #kompisRuta h2 { margin: 0; font-size: clamp(26px, 6vmin, 44px); }
+  #kompisRuta p { margin: 0; max-width: 32em; line-height: 1.4; font-size: 17px; }
+  #kompisRuta button {
+    font: 800 20px system-ui, sans-serif; padding: 12px 24px; border: none; border-radius: 14px; background: #4caf50; color: #fff; cursor: pointer;
+  }
+  #kompisRuta button.lugn { background: none; border: 2px solid rgba(255, 255, 255, 0.45); font-size: 17px; padding: 9px 18px; }
+  #kompisRuta button:disabled { opacity: 0.45; cursor: default; }
+  #kompisRuta button[aria-pressed="true"] { border-color: #ffd23f; background: rgba(255, 210, 63, 0.2); }
+  #kompisRuta input { font: 700 22px system-ui, sans-serif; width: 11em; max-width: 80vw; padding: 9px; border-radius: 12px; border: 3px solid #4caf50; text-align: center; -webkit-user-select: text; user-select: text; }
+  #kompisRuta .rad { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; align-items: center; }
+  #kompisRuta .kod { font-size: clamp(44px, 12vmin, 84px); font-weight: 900; letter-spacing: 0.06em; line-height: 1; color: #ffd23f; }
+  #kompisRuta canvas { width: min(34vmin, 210px); height: min(34vmin, 210px); border-radius: 12px; box-shadow: none; }
+  #kompisRuta .vem { display: inline-flex; align-items: center; gap: 4px; font-weight: 800; font-size: 18px; }
+  #kompisRuta .vem img { width: 52px; }
+  #kompisRuta table { border-collapse: collapse; font-size: clamp(16px, 4vmin, 22px); font-weight: 700; }
+  #kompisRuta td, #kompisRuta th { padding: 5px 12px; text-align: left; }
+  #kompisRuta th { font-size: 14px; opacity: 0.7; }
+  #kompisRuta td img { width: 38px; vertical-align: middle; }
+  .doljd { display: none !important; }
+
   /* ---------- fullskärm ---------- */
   #helskarm {
     position: fixed; top: 8px; right: 8px; z-index: 20;
@@ -125,9 +160,12 @@
     <button data-hall="ArrowRight">▶</button>
   </div>
   <div class="grupp hoger">
+    <button id="kSvamp">🍄 3</button>
     <button id="kHoppa" class="stor">HOPPA</button>
   </div>
 </div>
+<button id="medKompisar" class="doljd">Spela med kompisar</button>
+<div id="kompisRuta" class="doljd"></div>
 <div id="vand">Vänd mobilen 🔄<small>Platforms spelas liggande</small></div>
 <div id="namnRuta">
   <input id="namnInput" maxlength="3" autocomplete="off" autocorrect="off" autocapitalize="characters" placeholder="ABC">
@@ -136,6 +174,12 @@
 
 <!-- banorna ligger i en egen fil så att de är lätta att ändra -->
 <script src="banor.js"></script>
+<script src="hinder.js"></script>
+<script src="flera.js"></script>
+<script src="../minispelskaos/spel/loppbanor.js"></script>
+<script src="../minispelskaos/lib/peerjs.min.js"></script>
+<script src="../minispelskaos/lib/qrcode.js"></script>
+<script src="../minispelskaos/natverk.js"></script>
 
 <script>
 // =====================================================================
@@ -154,6 +198,7 @@ const INST = {
   fiendeFart: 70,         // den farliga fiendens fart
   frysFiendeFart: 45,     // frysfiendens fart
   frysTid: 2,             // sekunder man fryser
+  taggMynt: 3,            // så många mynt tappar man på taggarna
   osarbarTid: 1.5,        // sekunder man inte kan skadas efter frysning eller ny chans
   liv: 3,
   myntForLiv: 100,        // så många mynt ger ett extra liv
@@ -214,12 +259,12 @@ function spela(namn, volym = 0.5) {
 // ---------- BANAN ----------
 let bana = null;   // { karta, kolumner, rader, ytaY, mynt, fiender, kontroller, mal, dekor, start }
 
-function laddaBana(nr) {
-  const rader = BANOR[nr].karta;
+function laddaBana(nr, vald = BANOR[nr]) {
+  const rader = vald.karta;
   const kolumner = Math.max(...rader.map(r => r.length)) + 1;
   const karta = rader.map(r => r.padEnd(kolumner, " "));
   const b = {
-    nr, namn: BANOR[nr].namn, karta, kolumner, rader: karta.length,
+    nr, namn: vald.namn, karta, kolumner, rader: karta.length,
     ytaY: HOJD - karta.length * RUTA,  // där banans översta rad börjar på skärmen
     mynt: [], fiender: [], kontroller: [], dekor: [], mal: null, start: { x: 2 * RUTA, y: 0 },
   };
@@ -241,6 +286,7 @@ function laddaBana(nr) {
       if (t === "m") b.dekor.push({ bild: "mushroom_red", x: k * RUTA, y: botten - RUTA });
     }
   }
+  HINDER.las(b);
   bana = b;
 }
 
@@ -306,7 +352,7 @@ function overlappar(a, b) {
 const spelare = {
   x: 0, y: 0, vx: 0, vy: 0, halvBredd: 22, hojd: 72,
   paMarken: false, hoppKvar: 0, luftTid: 0, riktning: 1,
-  frusen: 0, osarbar: 0, gangTid: 0,
+  frusen: 0, osarbar: 0, knuff: 0, knuffVx: 0, snurrig: 0, gangTid: 0,
 };
 
 // ---------- SPELETS LÄGE ----------
@@ -338,11 +384,11 @@ function startaBana(nr) {
 }
 
 function placeraSpelare() {
-  Object.assign(spelare, { x: atersta.x, y: atersta.y, vx: 0, vy: 0, frusen: 0, osarbar: 1, hoppKvar: 1, luftTid: 0, riktning: 1 });
+  Object.assign(spelare, { x: atersta.x, y: atersta.y, vx: 0, vy: 0, frusen: 0, osarbar: 1, knuff: 0, snurrig: 0, hoppKvar: 1, luftTid: 0, riktning: 1 });
 }
 
 function hoppa() {
-  if (lage !== "spel" || spelare.frusen > 0) return;
+  if (lage !== "spel" || spelare.frusen > 0 || spelare.knuff > 0 || spelare.snurrig > 0) return;
   if (spelare.paMarken || spelare.luftTid < 0.1) {          // lite marginal precis efter en kant
     spelare.vy = -INST.hoppKraft;
     spelare.hoppKvar = 1;
@@ -373,6 +419,11 @@ function frys() {
   spelare.vx = 0;
   spela("frys", 0.6);
   const tappa = Math.floor(mynt / 2);
+  tappaMynt(tappa);
+  flytText.push({ text: "FRUSEN! −" + tappa + " mynt", x: spelare.x, y: spelare.y - 100, tid: 1.4, farg: "#9be7ff" });
+}
+
+function tappaMynt(tappa) {
   if (tappa > 0) {
     mynt -= tappa;
     spela("tappa", 0.5);
@@ -383,8 +434,20 @@ function frys() {
                          halvBredd: 14, hojd: 28, tid: 5, vanta: 0.6, varde: tappa > 30 ? Math.round(tappa / 30) : 1 });
     }
   }
-  flytText.push({ text: "FRUSEN! −" + tappa + " mynt", x: spelare.x, y: spelare.y - 100, tid: 1.4, farg: "#9be7ff" });
 }
+
+// Vad som händer när spelaren träffar hindren i hinder.js
+const NAR_HINDER = {
+  studs() { spela("dubbelhopp", 0.6); },
+  rasar() {},
+  bi() { spela("stampa", 0.6); },
+  stungen() { dö(); },
+  tagg() {
+    spelare.osarbar = INST.osarbarTid;
+    spela("aj", 0.5);
+    tappaMynt(Math.min(mynt, INST.taggMynt));
+  },
+};
 
 function fickMynt(antal) {
   mynt += antal;
@@ -406,6 +469,13 @@ function uppdateraSpelare(dt) {
     s.frusen -= dt;
     s.vx = 0;
     if (s.frusen <= 0) s.osarbar = INST.osarbarTid;
+  } else if (s.snurrig > 0) {        // sitter fast i en svamp
+    s.snurrig -= dt;
+    s.vx = 0;
+    if (s.snurrig <= 0) s.osarbar = FLERA.F.osarbarTid;
+  } else if (s.knuff > 0) {          // kastas bakåt av taggar
+    s.knuff -= dt;
+    s.vx = s.knuffVx;
   } else {
     let r = 0;
     if (tangenter["ArrowLeft"]) r -= 1;
@@ -415,7 +485,11 @@ function uppdateraSpelare(dt) {
   }
 
   s.vy = Math.min(INST.maxFallFart, s.vy + INST.gravitation * dt);
+  const foreY = s.y;
   flytta(s, s.vx * dt, s.vy * dt);
+  HINDER.uppdatera(bana, s, foreY, dt, tid, NAR_HINDER);
+  if (kompisar.spelar()) kompisar.svampkoll();
+  if (lage !== "spel") return;
   if (s.paMarken) { s.luftTid = 0; s.hoppKvar = 1; } else s.luftTid += dt;
   if (s.vx !== 0 && s.paMarken) s.gangTid += dt;
 
@@ -495,6 +569,7 @@ function uppdateraFlaggor() {
     }
   }
   if (bana.mal && Math.abs(spelare.x - bana.mal.x) < 30 && spelare.y > bana.mal.y - RUTA * 2) {
+    if (kompisar.spelar()) { kompisar.iMal(); return; }
     lage = "klar";
     tidKvar = 3;
     bonus = Math.max(0, Math.round((INST.tidsGrans - banaTid) * 10));
@@ -508,7 +583,7 @@ function uppdateraFlaggor() {
 }
 
 function uppdatera(dt) {
-  tid += dt;
+  if (kompisar.spelar()) kompisar.uppdatera(dt); else tid += dt;
 
   if (lage === "spel") {
     banaTid += dt;
@@ -521,7 +596,7 @@ function uppdatera(dt) {
     spelare.y += spelare.vy * dt;
     tidKvar -= dt;
     if (tidKvar <= 0) {
-      liv--;
+      if (!kompisar.spelar()) liv--;
       if (liv <= 0) { lage = "gameover"; tidKvar = 2.5; spela("dog", 0.6); }
       else { placeraSpelare(); lage = "spel"; }
     }
@@ -628,6 +703,8 @@ function ritaBana() {
   }
 }
 
+function ritaHinder() { HINDER.rita(ctx, bana, kameraX, BREDD, tid); }
+
 function ritaFlaggor() {
   const fladder = Math.floor(tid * 4) % 2 ? "b" : "a";
   for (const k of bana.kontroller) {
@@ -679,7 +756,8 @@ function ritaSpelare() {
   const s = spelare;
   if (s.osarbar > 0 && lage === "spel" && Math.floor(tid * 12) % 2) return;  // blinkar när man är osårbar
   let bild;
-  if (lage === "dor") bild = BILD.character_green_hit;
+  if (kompisar.spelar()) bild = kompisar.minBild();
+  else if (lage === "dor") bild = BILD.character_green_hit;
   else if (s.frusen > 0) bild = BILD.character_green_frusen;
   else if (lage === "start") bild = BILD.character_green_front;
   else if (!s.paMarken) bild = BILD.character_green_jump;
@@ -755,13 +833,16 @@ function rita() {
   }
   ritaBakgrund();
   ritaBana();
+  ritaHinder();
   ritaFlaggor();
   ritaMynt();
   ritaFiender();
+  if (kompisar.spelar()) kompisar.ritaAndra();
   ritaSpelare();
   ritaPartiklar();
 
   if (lage === "start") { ritaStart(); return; }
+  if (kompisar.spelar()) { kompisar.ritaHud(); return; }
   ritaHud();
 
   if (lage === "klar") {
@@ -797,6 +878,8 @@ function rita() {
 // ---------- TANGENTBORDET ----------
 const tangenter = {};
 addEventListener("keydown", (e) => {
+  if (kompisar.menyOppen() || e.target.tagName === "BUTTON") return;
+  if (kompisar.spelar() && !e.repeat && e.key.toLowerCase() === "s") kompisar.laggSvamp();
   if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(e.key)) e.preventDefault();
   if (lage === "namn") {
     const t = e.key.toUpperCase();
@@ -882,6 +965,8 @@ anpassaStorlek();
 })();
 
 // ---------- STARTA ----------
+// visar knappen för flera spelare på startsidan
+setInterval(() => document.getElementById("medKompisar").classList.toggle("doljd", lage !== "start" || kompisar.menyOppen()), 100);
 let forraTid = performance.now();
 function loop(nu) {
   const dt = Math.min((nu - forraTid) / 1000, 1 / 30);
@@ -891,7 +976,8 @@ function loop(nu) {
   rita();
   requestAnimationFrame(loop);
 }
-requestAnimationFrame(loop);
 </script>
+<script src="kompisar.js"></script>
+<script>requestAnimationFrame(loop);</script>
 </body>
 </html>

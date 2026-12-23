@@ -52,6 +52,8 @@ function gaMed(kod, namn) {
       }
       visaVy(ny);
     },
+    namn(n) { if (denna === rum) { namnen = n; visaNamnet(); } },
+    sand(m) { if (denna === rum && vy.s === "lopp") lopp.sand(m); },
     vibrera(m) { try { if (navigator.vibrate) navigator.vibrate(m); } catch (fel) {} },
     nej(varfor) {
       if (denna !== rum) return;
@@ -79,7 +81,7 @@ setInterval(() => {                          // hjälp om det tar tid
 async function hallVaken() { try { await navigator.wakeLock.request("screen"); } catch (fel) {} }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && rum) hallVaken(); });
 // Laddades sidan om mitt i spelet? Gå tillbaka in direkt.
-if ($("kod").value && $("namn").value && hamta(window.sessionStorage, "minispelskaos-rum") === $("kod").value) gaMed($("kod").value, $("namn").value);
+addEventListener("load", () => { if ($("kod").value && $("namn").value && hamta(window.sessionStorage, "minispelskaos-rum") === $("kod").value) gaMed($("kod").value, $("namn").value); });
 
 // ---------- VAD SOM VISAS ----------
 const TEXTVYER = {
@@ -88,13 +90,15 @@ const TEXTVYER = {
   vanta: () => ({ figur: true, rubrik: "Snart din tur", text: "Du är med från nästa spel." }),
   klar: (v) => ({ figur: true, rubrik: v.rubrik, text: v.text, farg: v.farg }),
 };
+let namnen = {};
+function visaNamnet() { $("mittNamn").textContent = namnen[vy.jag] || $("namn").value; }
 function visaVy(ny) {
   const forra = vy;
   vy = ny;
-  if (vy.jag) {
-    $("mittNamn").textContent = vy.jag.namn;
-    $("minFigur").src = $("tFigur").src = `grafik/character_${FIGURER[vy.jag.nr] || "green"}_front.png`;
-  }
+  if (vy.s !== "lopp") lopp.sluta();
+  $("minFigur").src = $("tFigur").src = `grafik/character_${FIGURER[vy.jag] || "green"}_front.png`;
+  visaNamnet();
+  $("kontroll").classList.toggle("lopp", vy.s === "lopp");
   const text = TEXTVYER[vy.s] && TEXTVYER[vy.s](vy), sida = text ? "text" : vy.s;
   for (const v of document.querySelectorAll(".vy")) v.classList.toggle("doljd", v.dataset.s !== sida);
   document.body.style.background = (text && text.farg) || "";
@@ -122,6 +126,7 @@ const NYVY = {
     $("rullaKnapp").disabled = v.lage !== "redo";
     $("rullaKnapp").textContent = v.lage === "redo" ? "HÅLL IN" : "…";
   },
+  lopp(v) { lopp.borja(v); },
   jakt() { jaktTryckt = false; jaktFarg = -1; malSags = null; },
   sno(v, forra) {
     $("yr").classList.toggle("doljd", !v.yr);
@@ -262,6 +267,7 @@ function tangent(e) {
   const ner = e.type === "keydown";
   if (ner && e.repeat) return;
   nere[e.key] = ner;
+  if (vy.s === "lopp") lopp.tangent(e.key, ner);
   if (vy.s === "sno") {
     const x = (nere.ArrowRight ? 1 : 0) - (nere.ArrowLeft ? 1 : 0), y = x ? 0 : (nere.ArrowDown ? 1 : 0) - (nere.ArrowUp ? 1 : 0);
     if (e.key.startsWith("Arrow")) { rum.styr(x, y); placeraSpak(null, x * RADIE, y * RADIE); }
@@ -277,6 +283,7 @@ function varv() {
     if (vy.s === "foljd") $("foljdTid").style.transform = `scaleX(${vy.lage === "tryck" ? klamp((vy.slut - rum.vardTid()) / 1000 / (INST.fargfoljd.tryckTid + INST.fargfoljd.tryckTidPerFarg * vy.langd), 0, 1) : 1})`;
     if (vy.s === "rulla" && laddar !== null && !rullad) $("matning").style.transform = `scaleY(${matarkraft()})`;
     if (vy.s === "jakt") ritaJakt();
+    if (vy.s === "lopp") lopp.varv();
     if (vy.s === "sno") {
       const a = klamp(1 - (kastKlar - nu()) / 1000 / vy.paus, 0, 1) * 360;
       $("kasta").style.background = `conic-gradient(#fff ${a}deg, #7f9fc4 ${a}deg)`;
@@ -284,5 +291,5 @@ function varv() {
   }
   requestAnimationFrame(varv);
 }
-requestAnimationFrame(varv);
+addEventListener("load", () => requestAnimationFrame(varv));
 window.kontroll = { get vy() { return vy; }, get rum() { return rum; } };

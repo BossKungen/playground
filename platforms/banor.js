@@ -5,6 +5,11 @@
 //    =  mark           o  mynt          @  start
 //    E  farlig fiende  F  frysfiende    K  kontrollpunkt
 //    |  målflagga      b  buske         g  gräs        m  svamp
+//
+//  Svårare hinder (de finns i hinder.js):
+//    x  rasande platta  S  studsmatta       ^  taggar
+//    B  flygande bi     <    >  rörlig plattform som åker mellan < och >
+//
 //    mellanslag = luft (ett mellanrum i marken blir ett hål)
 //
 //  Ny bana? Kopiera en bana, ändra namnet och rita om den!

@@ -64,6 +64,25 @@
   #kasta.nere { transform: scale(0.93); }
   #yr { position: absolute; inset: 0; background: rgba(20, 50, 90, .82); display: flex; align-items: center; justify-content: center; font-size: 11vmin; font-weight: 900; pointer-events: none; }
 
+  /* loppet: banan överst och knapparna under, eller ovanpå banan när mobilen ligger ner */
+  .vy[data-s="lopp"] { padding: 0; gap: 0; justify-content: flex-start; }
+  #loppDuk { width: 100%; flex: none; display: block; background: #bfe6f7; }
+  #loppKnappar { flex: 1; width: 100%; min-height: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; }
+  #gaYta { flex: 0 1 230px; height: min(130px, 100%); display: flex; border-radius: 26px; background: rgba(255,255,255,.16); border: 3px solid rgba(255,255,255,.45); overflow: hidden; }
+  #gaYta b { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 38px; pointer-events: none; }
+  #gaYta b.nere { background: rgba(255,255,255,.35); }
+  #hoppKnapp { flex: none; width: 128px; height: 128px; border-radius: 50%; border: none; background: #ffd23f; color: #241052; font-weight: 900; font-size: 22px; box-shadow: 0 7px 0 #c9940c; }
+  #hoppKnapp.nere { transform: translateY(5px); box-shadow: 0 2px 0 #c9940c; }
+  #svampKnapp { flex: none; width: 70px; height: 70px; border-radius: 50%; border: 3px solid rgba(255,255,255,.6); background: rgba(20,12,50,.55); font-weight: 900; font-size: 19px; padding: 0; line-height: 1.05; }
+  #svampKnapp:disabled { opacity: 0.4; }
+  @media (orientation: landscape) and (max-height: 560px) {
+    #kontroll.lopp #topp { position: absolute; left: 0; right: 0; top: env(safe-area-inset-top); z-index: 2; background: none; height: 48px; text-shadow: 0 1px 5px #000; pointer-events: none; }
+    #loppKnappar { position: absolute; left: 0; right: 0; bottom: 0; height: 150px; align-items: flex-end; }
+    #gaYta { height: 100px; background: rgba(20,12,50,.4); }
+    #hoppKnapp { width: 104px; height: 104px; opacity: 0.85; }
+    #svampKnapp { margin-left: auto; }
+  }
+
   .tal { font-size: 24vmin; line-height: 1; font-weight: 900; color: #ffd23f; }
   #tappad { position: fixed; inset: 0; z-index: 9; background: rgba(20, 10, 45, .93); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 28px; text-align: center; font-size: 19px; line-height: 1.4; }
   #tappad b { font-size: 28px; }
@@ -88,6 +107,7 @@
   <div class="vy" data-s="rulla"><p id="rullaText"></p><div id="rullaRad"><div id="matare"><i id="matning"></i></div><button class="rundknapp" id="rullaKnapp">HÅLL IN</button></div></div>
   <div class="vy" data-s="jakt"><div id="jaktYta"><h2 id="jaktText"></h2></div></div>
   <div class="vy" data-s="sno"><div id="spakYta"><div id="spak"><div id="knopp"></div></div></div><button id="kasta">KASTA</button><div id="yr">Träffad!</div></div>
+  <div class="vy" data-s="lopp"><canvas id="loppDuk"></canvas><div id="loppKnappar"><div id="gaYta"><b>◀</b><b>▶</b></div><button id="svampKnapp"></button><button id="hoppKnapp">HOPPA</button></div></div>
   <div class="vy" data-s="tavla"><p id="rSpel"></p><div class="tal" id="rPlats"></div><p id="rText"></p><h2 id="rPoang"></h2><p id="rTotal"></p></div>
 </div>
 
@@ -96,6 +116,12 @@
 <script src="lib/peerjs.min.js"></script>
 <script src="installningar.js"></script>
 <script src="natverk.js"></script>
+<script src="../platforms/hinder.js"></script>
+<script src="../platforms/flera.js"></script>
+<script src="../platforms/banor.js"></script>
+<script src="spel/varld.js"></script>
+<script src="spel/loppbanor.js"></script>
 <script src="kontroll.js"></script>
+<script src="kontroll-lopp.js"></script>
 </body>
 </html>

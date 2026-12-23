@@ -36,6 +36,11 @@ const INST = {
     fel: -50,
     malTid: 1.6,          // sekunder den rätta färgen visas
   },
+  kapplopp: {
+    maxTid: 75,           // sekunder innan loppet tar slut …
+    efterVinnaren: 20,    // … eller så lång tid efter att den första har gått i mål
+    myntTid: 0.5,         // så många sekunder drar varje mynt av från tiden
+  },
   snoboll: {
     speltid: 45,
     antalMynt: 10,
