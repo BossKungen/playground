@@ -9,6 +9,15 @@ playground/
 ├── badminton/
 │   ├── index.html      ← badmintonspelet
 │   └── SPEC.md         ← planen för spelet
+├── badminton-3d/
+│   ├── index.html      ← Badminton 3D: regler, styrning och tecknad grafik
+│   ├── modeller.js     ← hallen och spelarna som 3D-modeller
+│   ├── kompis.js       ← menyn och spelet mot en annan spelare
+│   ├── cup.js          ← cupen: lottning, cupträd och motståndare
+│   ├── repris.js       ← repriserna i slow motion
+│   ├── test.html       ← testsida för nyheter i spelet
+│   ├── lib/            ← Three.js, PeerJS och QR-koden (MIT-licens)
+│   └── SPEC.md         ← planen för spelet
 ├── lunar-lander/
 │   ├── index.html      ← Lunar Lander
 │   └── SPEC.md         ← planen för spelet
@@ -60,10 +69,11 @@ Spela mot datorn.
 |---|---|
 | ← → | Spring |
 | ↑ | Hoppa |
-| Mellanslag | Slå (lyra) |
-| Hoppa + Mellanslag | Smash |
-| Håll ↓ + Mellanslag | Dropp |
+| Mellanslag | Håll in och släpp för att slå. Längre tryck = längre boll, rött = för kort eller för långt |
+| S | Smash (hoppa först = hårdare) |
 | Enter | Ny match (när matchen är slut) |
+
+På mobil och surfplatta finns knapparna ◀ ▶ HOPPA SMASH SLÅ på skärmen. Slår du när bollen är precis utom räckhåll kastar sig spelaren.
 
 Man spelar till 21, och man måste vinna med två poängs marginal.
 
@@ -78,6 +88,28 @@ Högst upp i `badminton/index.html` finns `INST`, alla inställningar på ett st
 5. Egna färger, namn och klubbtröjor
 6. **Styr spelet med handen framför webbkameran**
 7. Din egen idé!
+
+---
+
+## 🏸 Badminton 3D
+
+Badminton sett snett bakifrån, där man kan slå åt sidan. Se `badminton-3d/SPEC.md`.
+
+Välj mellan att spela mot datorn och mot en annan spelare. Då startar en av er matchen, och den andra skannar QR-koden eller skriver de fem siffrorna. Båda behöver internet.
+
+Det går också att spela cup, mot datorn eller med två till åtta kompisar.
+
+| Tangent | Vad händer |
+|---|---|
+| ← → ↑ ↓ | Spring |
+| Mellanslag | Håll in och släpp för att slå. Längre tryck = längre boll |
+| ← → medan du håller in | Sikta åt sidan |
+| S | Smash |
+| W | Hoppa (hoppa först = hårdare smash) |
+| M | Ljud av eller på |
+| G | Byt mellan 3D-modeller och tecknad grafik |
+
+På mobil och surfplatta finns en styrspak till vänster och knapparna HOPPA SMASH SLÅ till höger.
 
 ---
 

@@ -70,7 +70,8 @@
     border: 2px solid rgba(255, 255, 255, 0.55);
     background: rgba(0, 0, 0, 0.35); color: #fff;
     font: bold 15px system-ui, sans-serif;
-    touch-action: none; -webkit-user-select: none; user-select: none;
+    touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    padding: 0;
   }
   #pekKnappar button.stor { width: 84px; height: 84px; font-size: 20px; background: rgba(255, 182, 39, 0.45); }
   #pekKnappar button.tryckt { background: rgba(255, 255, 255, 0.4); }
@@ -124,9 +125,8 @@
 <div class="hjalp">
   <kbd>←</kbd> <kbd>→</kbd> spring &nbsp;·&nbsp;
   <kbd>↑</kbd> hoppa &nbsp;·&nbsp;
-  <kbd>Mellanslag</kbd> slå &nbsp;·&nbsp;
-  hoppa + slå = <b>smash</b> &nbsp;·&nbsp;
-  håll <kbd>↓</kbd> + slå = <b>dropp</b>
+  <kbd>S</kbd> smash (hoppa först = hårdare)<br>
+  <kbd>Mellanslag</kbd> slå: <b>håll in och släpp</b>. Längre tryck = längre boll. Rött = för kort eller för långt.
 </div>
 
 <div id="pekKnappar">
@@ -135,8 +135,8 @@
     <button data-hall="ArrowRight">▶</button>
   </div>
   <div class="grupp hoger">
-    <button id="kDropp">DROPP</button>
     <button id="kHoppa">HOPPA</button>
+    <button id="kSmash">SMASH</button>
     <button id="kSla" class="stor">SLÅ</button>
   </div>
 </div>
@@ -152,8 +152,20 @@ const INST = {
   spelarFart: 420,        // hur snabbt du springer
   hoppKraft: 620,         // hur högt du hoppar
   slagTid: 0.22,          // hur länge ett racketslag pågår (sekunder)
+  laddTillNat: 0.18,      // tid att ladda tills bollen når över nätet, längst bak (sekunder)
+  laddTillLang: 0.25,     // tid därefter tills slaget är riktigt långt
+  laddMarginal: 0.4,      // hur länge ett långt slag "väntar" innan det blir för långt
+  slagLangd: 900,         // hur långt bollen går när mätaren är full
+  smashFart: 1500,        // hur hård smashen är från marken
+  hoppSmashFart: 2100,    // hur hård smashen är när man hoppar
+  kastFart: 480,          // hur snabbt man flyger när man kastar sig
+  kastTid: 0.28,          // hur länge man flyger (sekunder)
+  liggTid: 0.55,          // hur länge man ligger kvar efteråt (sekunder)
   datornFart: 340,        // högre = snabbare och svårare motståndare
+  datornSmashFart: 850,    // hur hård datorns smash är
   datornMissChans: 0.06,  // chansen att datorn missar (0.06 = 6 %)
+  datornMissarSmash: 0.4,     // chansen att datorn inte hinner med en smash
+  datornMissarHoppSmash: 0.65, // samma sak för en hoppsmash
   vinstPoang: 21,         // hur många poäng man spelar till
 };
 
@@ -173,28 +185,102 @@ const NAT_X = 480;           // nätets position (mitt på planen)
 const NAT_TOPP = 350;        // hur högt nätet når
 const VANSTER_LINJE = 60;    // vänster baslinje
 const HOGER_LINJE = 900;     // höger baslinje
+const SERVE_LINJE = 120;     // servelinjens avstånd från nätet
 
 // =====================================================================
 //  TANGENTBORDET
 // =====================================================================
 const tangenter = {};
 
+// "S" och "s" ska vara samma tangent
+function tangentNamn(e) { return e.key.length === 1 ? e.key.toLowerCase() : e.key; }
+
 addEventListener("keydown", (e) => {
-  if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(e.key)) {
+  const tangent = tangentNamn(e);
+  if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(tangent)) {
     e.preventDefault(); // så att sidan inte scrollar
   }
-  if (!tangenter[e.key]) nyTryckning(e.key);
-  tangenter[e.key] = true;
+  if (!tangenter[tangent]) nyTryckning(tangent);
+  tangenter[tangent] = true;
 });
-addEventListener("keyup", (e) => { tangenter[e.key] = false; });
+addEventListener("keyup", (e) => {
+  const tangent = tangentNamn(e);
+  tangenter[tangent] = false;
+  if (tangent === " ") { e.preventDefault(); slappSlag(); }
+});
+// Byter man fönster ska inget fastna nedtryckt
+addEventListener("blur", () => {
+  for (const t in tangenter) tangenter[t] = false;
+  du.laddar = false;
+});
 
 function nyTryckning(tangent) {
-  if (tangent === " ") {
-    if (lage === "serve" && servare === du) serva(du);
-    else if (lage === "spel") svinga(du);
+  if (tangent === " ") laddaSlag();
+  if (tangent === "s") {
+    if (lage === "spel") { du.laddar = false; svinga(du, "smash"); }
   }
   if (tangent === "ArrowUp") hoppa(du);
   if (tangent === "Enter" && lage === "slut") nyMatch();
+}
+
+// Håll in SLÅ för att ladda – ju längre man håller, desto längre boll.
+function laddaSlag() {
+  if (lage === "slut") return;
+  du.laddar = true;
+  du.laddning = 0;
+  du.hallTid = 0;
+}
+
+// Hur mycket måste mätaren fyllas för att bollen ska gå över nätet men ändå hamna inne?
+// Står man långt bak krävs mer, och står man nära nätet är det lätt att slå för långt.
+// En smash är så hård att bollen studsar tillbaka över nätet även med ett kort tryck.
+function moterSmash() {
+  return lage === "spel" && senastSlog === datorn && datorn.slagTyp === "smash";
+}
+
+function gronZon() {
+  return {
+    fran: moterSmash() ? 0 : (NAT_X + 35 - du.x) / INST.slagLangd,
+    till: (HOGER_LINJE - 20 - du.x) / INST.slagLangd,
+  };
+}
+
+// Hur full är mätaren efter en viss tid?
+// Först går det fort upp till det gula, sedan saktar den in vid ett långt slag
+// och väntar en stund där. Håller man ännu längre blir det för långt.
+function laddKurva(tid) {
+  const zon = gronZon();
+  const avstand = (NAT_X - du.x) / (NAT_X - VANSTER_LINJE); // 0 = vid nätet, 1 = längst bak
+  const langt = zon.till - 0.01;
+
+  const tillNat = zon.fran > 0 ? INST.laddTillNat * avstand : 0;
+  if (tid < tillNat) return zon.fran * tid / tillNat;
+  tid -= tillNat;
+  if (tid < INST.laddTillLang) {
+    const kvar = 1 - tid / INST.laddTillLang;
+    return zon.fran + 0.001 + (langt - zon.fran - 0.001) * (1 - kvar * kvar);
+  }
+  tid -= INST.laddTillLang;
+  const marginal = INST.laddMarginal * (0.4 + 0.6 * avstand); // kortare nära nätet
+  if (tid < marginal) return langt;
+  return Math.min(1, zon.till + 0.01 + (tid - marginal) * 0.5);
+}
+
+// Var landar bollen om man släpper nu? Rött är alltid ett misslyckat slag.
+function siktePunkt() {
+  const zon = gronZon();
+  const x = du.x + du.laddning * INST.slagLangd;
+  if (du.laddning < zon.fran) return Math.min(x, NAT_X + 10);          // för kort
+  if (du.laddning > zon.till) return Math.max(x, HOGER_LINJE + 25);    // för långt
+  return Math.max(x, NAT_X + 35);
+}
+
+// Slaget kommer när man släpper.
+function slappSlag() {
+  if (!du.laddar) return;
+  du.laddar = false;
+  if (lage === "serve" && servare === du) { du.mal = siktePunkt(); serva(du); }
+  else if (lage === "spel") svinga(du, "slag", siktePunkt());
 }
 
 // =====================================================================
@@ -209,7 +295,14 @@ function nySpelare(namn, startX, riktning, farg) {
     riktning,          // +1 = tittar åt höger, -1 = tittar åt vänster
     farg,
     slagTimer: 0,      // > 0 betyder att spelaren håller på att slå
-    slagTyp: "lyra",
+    slagTyp: "slag",
+    mal: 0,            // var bollen ska landa (x-värde)
+    laddar: false,     // håller in SLÅ
+    laddning: 0,       // hur mycket mätaren är fylld (0 till 1)
+    hallTid: 0,        // hur länge man har hållit in SLÅ (sekunder)
+    kastTimer: 0,      // > 0 betyder att spelaren flyger genom luften
+    liggTimer: 0,      // > 0 betyder att spelaren ligger på golvet
+    kastRiktning: 1,
     harTraffat: false,
     minX: riktning > 0 ? VANSTER_LINJE - 30 : NAT_X + 35,
     maxX: riktning > 0 ? NAT_X - 35 : HOGER_LINJE + 30,
@@ -221,26 +314,54 @@ const datorn = nySpelare("Datorn", 760, -1, "#4fc3f7");
 
 function motstandare(p) { return p === du ? datorn : du; }
 
+function nere(p) { return p.kastTimer > 0 || p.liggTimer > 0; }
+
 function hoppa(p) {
-  if (p.y >= GOLV && lage !== "slut") p.vy = -INST.hoppKraft;
+  if (p.y >= GOLV && lage !== "slut" && !nere(p)) p.vy = -INST.hoppKraft;
 }
 
-function svinga(p, typ) {
-  if (p.slagTimer > 0) return;
+function svinga(p, typ, mal = malFor(p, 0.5)) {
+  if (p.slagTimer > 0 || nere(p)) return;
   p.slagTimer = INST.slagTid;
   p.harTraffat = false;
-  if (typ) p.slagTyp = typ;
-  else if (p.y < GOLV - 10) p.slagTyp = "smash";       // i luften = smash
-  else if (tangenter["ArrowDown"]) p.slagTyp = "dropp"; // håll nere = dropp
-  else p.slagTyp = "lyra";
+  p.slagTyp = typ;
+  p.mal = mal;
+  if (p === du && senastSlog !== p) kastaSigOmDetBehovs(p);
+}
+
+// Når man inte bollen, men nästan? Då kastar sig spelaren.
+// Vi tittar in i framtiden: hinner racketen fram innan bollen är i golvet?
+function kastaSigOmDetBehovs(p) {
+  if (p.y < GOLV || !boll.iLuften || boll.natFel) return;
+  const b = { x: boll.x, y: boll.y, vx: boll.vx, vy: boll.vy };
+  let tid = 0;
+  while (b.y < GOLV - 25) {
+    if (tid < INST.slagTid && iTraffzon(p, b)) return; // ett vanligt slag räcker
+    steg(b, 1 / 120);
+    tid += 1 / 120;
+    if (tid > 0.45) return;                            // det är för tidigt att kasta sig
+  }
+  const avstand = Math.abs(b.x - p.x);
+  if ((b.x - NAT_X) * p.riktning > 0 || avstand > INST.kastFart * INST.kastTid + 150) return;
+  if (b.x < VANSTER_LINJE - 10 || b.x > HOGER_LINJE + 10) return; // bollen går ut, låt den gå
+  p.kastRiktning = Math.sign(b.x - p.x) || p.riktning;
+  p.kastTimer = INST.kastTid;
+  p.slagTimer = INST.kastTid;
+  // en räddning går alltid över nätet och hamnar inne
+  p.mal = Math.max(NAT_X + 60, Math.min(HOGER_LINJE - 40, p.mal));
+  p.slagTyp = "raddning";
 }
 
 // Är bollen inom räckhåll för racketen?
-function iTraffzon(p) {
-  const framfor = (boll.x - p.x) * p.riktning;     // hur långt framför spelaren
-  const egenSida = (boll.x - NAT_X) * p.riktning < 0;
+function iTraffzon(p, b = boll) {
+  const egenSida = (b.x - NAT_X) * p.riktning < 0;
+  if (p.kastTimer > 0) {                         // utsträckt längs golvet
+    const bort = (b.x - p.x) * p.kastRiktning;
+    return egenSida && bort > -30 && bort < 165 && b.y > p.y - 100;
+  }
+  const framfor = (b.x - p.x) * p.riktning;     // hur långt framför spelaren
   return egenSida && framfor > -40 && framfor < 85 &&
-         boll.y > p.y - 215 && boll.y < p.y - 10;
+         b.y > p.y - 215 && b.y < p.y - 10;
 }
 
 function kollaTraff(p) {
@@ -255,8 +376,19 @@ function fysikSpelare(p, dt) {
   p.vy += 1700 * dt;
   p.y += p.vy * dt;
   if (p.y > GOLV) { p.y = GOLV; p.vy = 0; }
+  if (p.kastTimer > 0) {
+    p.x += p.kastRiktning * INST.kastFart * dt;
+    p.kastTimer -= dt;
+    if (p.kastTimer <= 0) p.liggTimer = INST.liggTid;
+  } else if (p.liggTimer > 0) {
+    p.liggTimer -= dt;
+  }
   p.x = Math.max(p.minX, Math.min(p.maxX, p.x));
   if (p.slagTimer > 0) p.slagTimer -= dt;
+  if (p.laddar) {
+    p.hallTid += dt;
+    p.laddning = laddKurva(p.hallTid);
+  }
 }
 
 // =====================================================================
@@ -292,7 +424,7 @@ function simulera(x, y, vx, vy) {
 function sikta(x, y, malX, vinkel, riktning) {
   for (let v = vinkel; v <= 80; v += 7) {
     const a = v * Math.PI / 180;
-    let lag = 50, hog = 4000;
+    let lag = 50, hog = 12000;
     for (let i = 0; i < 26; i++) {
       const fart = (lag + hog) / 2;
       const r = simulera(x, y, Math.cos(a) * fart * riktning, -Math.sin(a) * fart);
@@ -307,24 +439,71 @@ function sikta(x, y, malX, vinkel, riktning) {
   return { vx: 0.55 * 1900 * riktning, vy: -0.83 * 1900 };
 }
 
+// Räknar om en längd till en plats på motståndarens planhalva.
+// langd 0 = precis bakom nätet, 1 = längst bak.
+function malFor(p, langd) {
+  return NAT_X + p.riktning * (60 + langd * 335);
+}
+
+// För kort slag: bollen landar på egen sida eller fastnar i nätet.
+function siktaForKort(x, y, malX) {
+  const a = 45 * Math.PI / 180;
+  let lag = 0, hog = 3000;
+  for (let i = 0; i < 26; i++) {
+    const fart = (lag + hog) / 2;
+    const b = { x, y, vx: Math.cos(a) * fart, vy: -Math.sin(a) * fart };
+    while (b.y < GOLV) steg(b, 1 / 240);
+    if (b.x < malX) lag = fart; else hog = fart;
+  }
+  return { vx: Math.cos(a) * hog, vy: -Math.sin(a) * hog };
+}
+
+// Smash: så brant nedåt som möjligt utan att ta i nätet.
+// Är bollen för låg finns ingen sådan vinkel, och då går slaget oftast i nät.
+function siktaSmash(p) {
+  let fart = p.y < GOLV - 10 ? INST.hoppSmashFart : INST.smashFart;
+  if (p === datorn) fart = INST.datornSmashFart;
+  const hastighet = (grader) => {
+    const a = grader * Math.PI / 180;
+    return { vx: Math.cos(a) * fart * p.riktning, vy: -Math.sin(a) * fart };
+  };
+  const bra = [];
+  for (let g = -50; g <= 4; g++) {
+    const v = hastighet(g);
+    const r = simulera(boll.x, boll.y, v.vx, v.vy);
+    const inne = (r.x - NAT_X) * p.riktning > 0 && r.x > VANSTER_LINJE + 10 && r.x < HOGER_LINJE - 10;
+    if (!r.inINatet && inne) bra.push(v);
+    if (bra.length === 5) break;
+  }
+  if (bra.length === 0) return hastighet(4);
+  return bra[Math.floor(Math.random() * bra.length)];
+}
+
 function sla(p, typ) {
-  const r = p.riktning;
-  const slump = (a, b) => NAT_X + r * (a + Math.random() * (b - a));
-  let malX, vinkel;
-
-  if (typ === "lyra")       { malX = slump(300, 400); vinkel = 48; }
-  else if (typ === "dropp") { malX = slump(40, 130);  vinkel = 30; }
-  else if (typ === "smash") { malX = slump(160, 340); vinkel = -28; }
-  else                      { malX = slump(250, 380); vinkel = 58; } // serve
-
-  const v = sikta(boll.x, boll.y, malX, vinkel, r);
+  let v;
+  if (typ === "smash") {
+    v = siktaSmash(p);
+  } else {
+    const malX = p.mal + (Math.random() - 0.5) * 20;
+    const langd = Math.min(1, Math.abs(p.mal - NAT_X) / 395);
+    let vinkel = 28 + langd * 20;           // korta bollar går lågt, långa går högt
+    if (typ === "serve") vinkel = 58;
+    if (typ === "raddning") vinkel = 60;    // högt, så att man hinner resa sig
+    if (p === du && p.mal < NAT_X + 30) v = siktaForKort(boll.x, boll.y, p.mal);
+    else v = sikta(boll.x, boll.y, malX, vinkel, p.riktning);
+  }
   boll.vx = v.vx;
   boll.vy = v.vy;
   senastSlog = p;
   duellSlag++;
 
-  if (p === du) datornMissar = Math.random() < INST.datornMissChans;
-  if (typ === "smash") visaText("SMASH!", boll.x, boll.y - 30, "#ff5d5d");
+  if (p === du) {
+    let chans = INST.datornMissChans;
+    if (typ === "smash") chans = p.y < GOLV - 10 ? INST.datornMissarHoppSmash : INST.datornMissarSmash;
+    datornMissar = Math.random() < chans;
+  }
+  if (typ === "smash") visaText(p.y < GOLV - 10 ? "HOPPSMASH!" : "SMASH!", boll.x, boll.y - 30, "#ff5d5d");
+  if (typ === "raddning") visaText("RÄDDNING!", boll.x, boll.y - 40, "#ffb627");
 }
 
 function uppdateraBoll(dt) {
@@ -387,7 +566,7 @@ function bollLandade() {
     meddelande = "I nätet!";
   } else if (inne) {
     vinnare = boll.x < NAT_X ? datorn : du;
-    meddelande = "";
+    meddelande = vinnare !== senastSlog ? "För kort!" : "";
   } else {
     vinnare = motstandare(senastSlog);
     meddelande = "Ute!";
@@ -415,8 +594,10 @@ function startaServe() {
   lage = "serve";
   du.x = 200;
   datorn.x = 760;
+  du.kastTimer = du.liggTimer = 0;
+  du.laddar = false;
   serveTimer = 1.0;
-  meddelande = servare === du ? (PEKSKARM ? "Din serve – tryck SLÅ" : "Din serve – tryck MELLANSLAG") : "";
+  meddelande = servare === du ? (PEKSKARM ? "Din serve – håll in SLÅ och släpp" : "Din serve – håll in MELLANSLAG och släpp") : "";
 }
 
 function nyMatch() {
@@ -448,14 +629,18 @@ function datornTanker(dt) {
   const p = datorn;
   let mal = 690; // viloläge, mitt på sin planhalva
 
-  if (lage === "spel" && boll.iLuften && senastSlog !== p && !datornMissar) {
-    const landar = forutsag(p.y - 125);
+  // går bollen ut? Då låter datorn den gå.
+  const garUt = lage === "spel" && boll.iLuften && senastSlog !== p && forutsag(GOLV) > HOGER_LINJE + 5;
+
+  if (lage === "spel" && boll.iLuften && senastSlog !== p && !datornMissar && !garUt) {
+    // en smash tas lågt, andra bollar tas högt
+    const landar = forutsag(du.slagTyp === "smash" ? p.y - 45 : p.y - 125);
     if (landar > NAT_X - 20) mal = landar + 25; // ställ dig så att bollen hamnar framför racketen
   }
 
   if (lage === "serve" && servare === p) {
     serveTimer -= dt;
-    if (serveTimer <= 0) serva(p);
+    if (serveTimer <= 0) { p.mal = malFor(p, 0.55 + Math.random() * 0.4); serva(p); }
   }
 
   const skillnad = mal - p.x;
@@ -463,14 +648,13 @@ function datornTanker(dt) {
   if (Math.abs(skillnad) > 3) p.x += Math.sign(skillnad) * Math.min(maxSteg, Math.abs(skillnad));
 
   // slå när bollen är inom räckhåll
-  if (lage === "spel" && boll.iLuften && senastSlog !== p && !datornMissar &&
+  if (lage === "spel" && boll.iLuften && senastSlog !== p && !datornMissar && !garUt &&
       p.slagTimer <= 0 && iTraffzon(p)) {
-    let typ;
     const hogBoll = boll.y < p.y - 165;
     const naraNatet = p.x - NAT_X < 280;
-    if (hogBoll && naraNatet && Math.random() < 0.5) typ = "smash";
-    else typ = Math.random() < 0.3 ? "dropp" : "lyra";
-    svinga(p, typ);
+    if (hogBoll && naraNatet && Math.random() < 0.35) svinga(p, "smash");
+    else if (Math.random() < 0.3) svinga(p, "slag", malFor(p, Math.random() * 0.2));   // dropp
+    else svinga(p, "slag", malFor(p, 0.72 + Math.random() * 0.24));                    // lyra
   }
 }
 
@@ -478,7 +662,7 @@ function datornTanker(dt) {
 //  UPPDATERA ALLT, VARJE BILDRUTA
 // =====================================================================
 function uppdatera(dt) {
-  if (lage !== "slut") {
+  if (lage !== "slut" && !nere(du)) {
     let riktning = 0;
     if (tangenter["ArrowLeft"]) riktning -= 1;
     if (tangenter["ArrowRight"]) riktning += 1;
@@ -490,6 +674,8 @@ function uppdatera(dt) {
   fysikSpelare(datorn, dt);
 
   if (lage === "serve") {
+    // man måste stå bakom servelinjen när man servar
+    if (servare === du) du.x = Math.min(du.x, NAT_X - SERVE_LINJE - 16);
     // servaren håller i bollen
     boll.x = servare.x + servare.riktning * 30;
     boll.y = servare.y - 72;
@@ -545,7 +731,7 @@ function ritaHall() {
   // linjer på planen
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(VANSTER_LINJE, GOLV, HOGER_LINJE - VANSTER_LINJE, 3);
-  for (const x of [VANSTER_LINJE, NAT_X - 120, NAT_X + 120, HOGER_LINJE]) {
+  for (const x of [VANSTER_LINJE, NAT_X - SERVE_LINJE, NAT_X + SERVE_LINJE, HOGER_LINJE]) {
     ctx.fillRect(x - 2, GOLV, 4, 12);
   }
 }
@@ -570,7 +756,7 @@ function ritaNat() {
 }
 
 function ritaSpelare(p) {
-  const d = p.riktning;
+  const d = nere(p) ? p.kastRiktning : p.riktning;
 
   // skugga
   ctx.fillStyle = "rgba(0,0,0,0.25)";
@@ -580,6 +766,13 @@ function ritaSpelare(p) {
 
   ctx.save();
   ctx.translate(p.x, p.y);
+  if (nere(p)) {
+    // luta framåt när man kastar sig, och res sig mjukt på slutet
+    let lutning = Math.min(1, (INST.kastTid - p.kastTimer) / 0.1);
+    if (p.kastTimer <= 0) lutning = Math.min(1, p.liggTimer / 0.15);
+    ctx.translate(0, -12 * lutning);
+    ctx.rotate(d * lutning * 82 * Math.PI / 180);
+  }
   ctx.lineCap = "round";
 
   // ben
@@ -609,7 +802,11 @@ function ritaSpelare(p) {
 
   // arm och racket – vinkeln ändras när man slår
   let vinkel = -115;
-  if (p.slagTimer > 0) {
+  if (nere(p)) {
+    vinkel = -78; // racketen sträcks ut så långt det går
+  } else if (p.laddar) {
+    vinkel = -115 - p.laddning * 45; // racketen dras bakåt när man laddar
+  } else if (p.slagTimer > 0) {
     const framsteg = 1 - p.slagTimer / INST.slagTid;
     vinkel = -160 + framsteg * 190;
   }
@@ -687,6 +884,43 @@ function ritaBoll() {
   ctx.restore();
 }
 
+// Visar hur långt slaget blir medan man håller in SLÅ
+function ritaLaddning() {
+  if (!du.laddar || nere(du)) return;
+  if (lage !== "spel" && !(lage === "serve" && servare === du)) return;
+
+  // mätare ovanför huvudet: gul = bra, röd = för kort eller för långt
+  const BRED = 100;
+  const x = Math.max(6, du.x - BRED / 2), y = du.y - 178;
+  const zon = gronZon();
+  const fran = Math.max(0, Math.min(1, zon.fran)), till = Math.max(0, Math.min(1, zon.till));
+  const rod = du.laddning < zon.fran || du.laddning > zon.till;
+  const farg = rod ? "#ff4d4d" : "#ffb627";
+  ctx.fillStyle = "rgba(0,0,0,0.6)";
+  ctx.fillRect(x - 2, y - 2, BRED + 4, 14);
+  ctx.fillStyle = "rgba(255,77,77,0.4)";          // de röda områdena syns hela tiden
+  ctx.fillRect(x, y, BRED * fran, 10);
+  ctx.fillRect(x + BRED * till, y, BRED * (1 - till), 10);
+  ctx.fillStyle = farg;
+  ctx.fillRect(x, y, BRED * du.laddning, 10);
+  ctx.fillStyle = "#ffffff";                      // streck där det röda börjar och slutar
+  ctx.fillRect(x + BRED * fran - 1, y - 2, 2, 14);
+  ctx.fillRect(x + BRED * till - 1, y - 2, 2, 14);
+
+  // ring på golvet där bollen kommer att landa
+  const mal = Math.min(siktePunkt(), BREDD - 24);
+  ctx.strokeStyle = farg;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.ellipse(mal, GOLV + 5, 22, 7, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  // pil ovanför, eftersom knapparna på mobilen kan täcka golvet
+  ctx.fillStyle = farg;
+  ctx.beginPath();
+  ctx.moveTo(mal - 12, 335); ctx.lineTo(mal + 12, 335); ctx.lineTo(mal, 353);
+  ctx.fill();
+}
+
 function ritaPoang() {
   ctx.textAlign = "center";
   ctx.fillStyle = "rgba(0,0,0,0.35)";
@@ -743,6 +977,7 @@ function rita() {
   ritaNat();
   ritaSpelare(du);
   ritaSpelare(datorn);
+  ritaLaddning();
   ritaBoll();
   ritaPoang();
   ritaTexter();
@@ -794,13 +1029,22 @@ function tryckKnapp(id, gor) {
     knapp.addEventListener(h, () => knapp.classList.remove("tryckt"));
   }
 }
-tryckKnapp("kSla", () => nyTryckning(" "));
 tryckKnapp("kHoppa", () => nyTryckning("ArrowUp"));
-tryckKnapp("kDropp", () => {           // som att hålla nere ↓ och slå
-  tangenter["ArrowDown"] = true;
-  nyTryckning(" ");
-  tangenter["ArrowDown"] = false;
+tryckKnapp("kSmash", () => nyTryckning("s"));
+
+// SLÅ: håll in för att ladda, släpp för att slå
+const kSla = document.getElementById("kSla");
+kSla.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  try { kSla.setPointerCapture(e.pointerId); } catch (fel) {} // fingret får glida utanför knappen
+  kSla.classList.add("tryckt");
+  laddaSlag();
 });
+kSla.addEventListener("pointerup", () => { kSla.classList.remove("tryckt"); slappSlag(); });
+kSla.addEventListener("pointercancel", () => { kSla.classList.remove("tryckt"); du.laddar = false; });
+// Ingen meny när man håller fingret länge på en knapp
+document.getElementById("pekKnappar").addEventListener("contextmenu", (e) => e.preventDefault());
+
 canvas.addEventListener("pointerdown", () => { if (lage === "slut") nyMatch(); });
 
 nyMatch();
