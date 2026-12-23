@@ -1,7 +1,7 @@
 # Platforms – spec, version 1
 
 ## Idén i en mening
-Ett modernt plattformsspel där du springer, hoppar, samlar mynt och undviker fiender för att nå målflaggan. Två banor finns från början, och fler kan man rita själv.
+Ett modernt plattformsspel där du springer, hoppar, samlar mynt och undviker fiender för att nå målflaggan. Tre banor finns från början, och fler kan man rita själv.
 
 ---
 
@@ -45,7 +45,8 @@ Ett modernt plattformsspel där du springer, hoppar, samlar mynt och undviker fi
 ## Banor
 - **Bana 1:** lätt. Man lär sig springa, hoppa, samla mynt och hoppa på fiender. Några små hål och en frysfiende.
 - **Bana 2:** svårare. Bredare hål där man behöver dubbelhopp, fler fiender och fler frysfiender.
-- När man klarar bana 2 visas: *"Bana 3 – byggs av dig!"*
+- **Bana 3, Svampskogen:** svårast. Här finns alla de svårare hindren: rasande plattor, studsmatta, rörlig plattform, taggar och bin.
+- När man klarar bana 3 visas: *"Bana 4 – byggs av dig!"*
 
 ### Så ritar man en bana
 Banorna ritas med tecken i filen `banor.js`. Varje rad är en rad i banan:
@@ -76,7 +77,7 @@ Hindren finns i `hinder.js`, med sina inställningar högst upp.
 
 ## Spela med kompisar
 - Upp till **sex spelare** på samma bana, **var och en på sin egen skärm**. En startar ett rum, och de andra skannar QR-koden eller skriver de fem siffrorna.
-- Man väljer mellan alla banor och **Svampskogen**, som också finns i Minispelskaos.
+- Man väljer mellan alla banor. **Svampskogen** (bana 3) finns också i Minispelskaos.
 - De andra syns som genomskinliga figurer. Man springer igenom varandra.
 - Alla har **tre svampar** att lägga ut (S på tangentbordet). De andra fastnar och blir snurriga i 1,5 sekunder.
 - Liven räknas inte. Ramlar man börjar man om från den senaste flaggan.
