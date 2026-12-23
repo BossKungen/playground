@@ -28,7 +28,7 @@
   }
   main { max-width: 720px; margin: 0 auto; }
   .tillbaka {
-    position: fixed; top: 14px; left: 16px;
+    position: absolute; top: 14px; left: 16px;
     color: #eef0f7; text-decoration: none; font-size: 15px; opacity: 0.75;
   }
   .tillbaka:hover { opacity: 1; }
@@ -66,7 +66,17 @@
   .lank:hover { transform: translateY(-3px); background: #2f3554; }
   .lank b { display: block; font-size: 17px; }
   .lank span { font-size: 14px; opacity: 0.7; overflow-wrap: anywhere; }
-  .uppdrag li { list-style: none; margin-left: -22px; padding: 8px 0; }
+  .uppdrag { background: #262b44; border-radius: 12px; margin: 10px 0; padding: 0 16px; }
+  .uppdrag summary { cursor: pointer; padding: 14px 0; }
+  .uppdrag[open] { padding-bottom: 14px; }
+  .uppdrag .exempel, .uppdrag code { background: #1c2033; }
+  .uppdrag h3 { margin-top: 18px; }
+  pre {
+    background: #11131f; border-radius: 8px; padding: 12px 14px; margin: 10px 0;
+    overflow-x: auto; font-size: 14px; line-height: 1.35;
+  }
+  .viktigt { border-left: 3px solid #ffb627; background: #262b44; padding: 10px 14px; border-radius: 6px; margin: 12px 0; }
+  .tecken { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px 14px; margin: 10px 0; }
   .exempel {
     background: #262b44; border-left: 3px solid #ff5d8f;
     padding: 10px 14px; border-radius: 6px; margin: 10px 0; font-style: italic;
@@ -106,14 +116,124 @@
   </section>
 
   <section>
+    <h2>🏁 Så börjar du</h2>
+    <p>Första gången gör du <a href="#dator">datorn redo</a>. Sedan gör du likadant varje gång:</p>
+    <ol>
+      <li>Öppna GitHub Desktop och tryck på <b>Fetch origin</b>. Står det <b>Pull origin</b> sedan, tryck på det också. Då har du det senaste.</li>
+      <li>Öppna mappen <b>playground</b> i Visual Studio Code, högerklicka på <code>index.html</code> och välj <b>Open with Live Server</b>.</li>
+      <li>Öppna filen som står i uppdraget och ändra <b>en sak</b>.</li>
+      <li>Spara med <b>Ctrl+S</b> (<b>Cmd+S</b> på Mac). Titta i webbläsaren vad som hände.</li>
+      <li>Blev det bra? Då kan du <a href="#skicka">lägga ut det</a> så att alla får det.</li>
+    </ol>
+    <p class="viktigt"><b>Så länge du bara sparar på datorn är det bara du som ser ändringen.</b> Prova vad du vill! Ctrl+Z ångrar.</p>
+  </section>
+
+  <section>
     <h2>🚀 Dina uppdrag</h2>
-    <ul class="uppdrag">
-      <li>🟢 <b>Uppdrag 1:</b> Ändra inställningarna i ett spel. Gör badmintonbollen tyngre, eller planet i Blitzen snabbare.</li>
-      <li>🟢 <b>Uppdrag 2:</b> Rita <b>bana 4</b> i Platforms. Banorna ritas med tecken i <code>platforms/banor.js</code>, där <code>=</code> är mark och <code>o</code> är mynt. Vill du göra den svår finns det rasande plattor <code>x</code>, studsmattor <code>S</code>, taggar <code>^</code> och bin <code>B</code>. Banan kommer med i kapplöpningen i Minispelskaos också!</li>
-      <li>🟡 <b>Uppdrag 3:</b> Gör kamerastyrningen i Lunar Lander till din egen. Kanske ska man luta huvudet eller gapa för att störtdyka?</li>
-      <li>🔴 <b>Uppdrag 4:</b> Fyll den tomma platsen i spelhallen. Skriv en spec för ditt eget spel och bygg det!</li>
-      <li>🔴 <b>Uppdrag 5:</b> Bygg ut <b>Minispelskaos</b> med fler minispel. Varje minispel är en egen fil i <code>minispelskaos/spel/</code>. Vill du börja lättare kan du rita om banan i Snöbollskriget med tecken i <code>minispelskaos/spel/arena.js</code>, där <code>#</code> är vägg och <code>.</code> är mark.</li>
-    </ul>
+    <p>Tryck på ett uppdrag för att se hur du börjar. Fråga Claude tillsammans med pappa när du vill ha hjälp.</p>
+
+    <details class="uppdrag">
+      <summary>🟢 <b>Uppdrag 1:</b> Ändra inställningarna i ett spel</summary>
+      <ol>
+        <li>Öppna <code>badminton/index.html</code>.</li>
+        <li>Tryck Ctrl+F (Cmd+F på Mac) och sök efter <code>const INST</code>. Där står alla inställningar, med en förklaring efter varje.</li>
+        <li>Ändra <code>gravitation: 800</code> till <code>gravitation: 1200</code>. Spara och spela. Nu är bollen tyngre!</li>
+        <li>Prova Blitzen också: i <code>blitzen/index.html</code> ändrar du <code>planFart: 0.21</code> till <code>0.12</code>. Lägre siffra betyder snabbare plan.</li>
+      </ol>
+      <p class="tips">Ändra bara siffran, och låt kommatecknet vara kvar. Decimaler skrivs med punkt.</p>
+      <div class="exempel">"Förklara inställningarna i INST i badminton/index.html. Vilka tre ska jag ändra för att göra spelet roligare?"</div>
+      <p><b>Klart när:</b> du har ändrat tre siffror och spelet känns som ditt.</p>
+    </details>
+
+    <details class="uppdrag">
+      <summary>🟢 <b>Uppdrag 2:</b> Rita bana 4 i Platforms</summary>
+      <p>Banorna ritas med tecken i <code>platforms/banor.js</code>. Varje tecken är en ruta. Börja med den här lilla banan och rita om den:</p>
+<pre id="bana4">  {
+    namn: "Bana 4",
+    karta: [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "             ooo",
+      "             ===              oo",
+      "",
+      "  @   ooo          E    K   b     g   E   ooo  |  b",
+      "=====================   ============================",
+      "=====================   ============================",
+    ],
+  },</pre>
+      <ol>
+        <li>Öppna <code>platforms/banor.js</code> och gå längst ner. Sista raden är <code>];</code></li>
+        <li>Klistra in banan på en ny rad precis <b>före</b> <code>];</code> och spara.</li>
+        <li>Öppna Platforms och tryck på <b>→</b> tills det står <b>BANA 4/4</b>. Tryck mellanslag och testa! Spelet minns vilken bana du valde när sidan laddas om.</li>
+        <li>Rita om en bit i taget, spara och testa igen. Ge banan ett eget namn också.</li>
+      </ol>
+      <h3>Det här måste banan ha</h3>
+      <ul>
+        <li>En start <code>@</code> och ett mål <code>|</code>. Utan mål går den inte att klara.</li>
+        <li>Elva rader. De två nedersta är marken. Ett mellanrum där blir ett hål.</li>
+        <li>Citattecken runt varje rad och ett kommatecken efter.</li>
+      </ul>
+      <p class="tips">Byt ut ett mellanslag mot ett tecken i stället för att skjuta in ett nytt, annars flyttas resten av raden. Börja med hål som är högst fyra rutor breda.</p>
+      <h3>Alla tecken</h3>
+      <div class="tecken">
+        <span><code>=</code> mark</span><span><code>o</code> mynt</span><span><code>K</code> kontrollpunkt</span>
+        <span><code>E</code> farlig fiende</span><span><code>F</code> frysfiende</span><span><code>B</code> flygande bi</span>
+        <span><code>^</code> taggar</span><span><code>x</code> rasande platta</span><span><code>S</code> studsmatta</span>
+        <span><code>&lt;</code> <code>&gt;</code> rörlig plattform</span><span><code>b</code> buske</span><span><code>g</code> gräs</span><span><code>m</code> svamp</span>
+      </div>
+      <div class="exempel">"Titta på min bana 4 i platforms/banor.js. Går den att klara? Ge mig tre idéer som gör den roligare, men låt mig rita själv."</div>
+      <p><b>Klart när:</b> du har klarat din egen bana från start till mål. Den kommer med i Kapplöpningen i Minispelskaos också!</p>
+      <p class="tips">Blir skärmen tom saknas det oftast ett citattecken eller ett kommatecken. Tryck Ctrl+Z tills det fungerar igen.</p>
+    </details>
+
+    <details class="uppdrag">
+      <summary>🟡 <b>Uppdrag 3:</b> Gör kamerastyrningen i Lunar Lander till din egen</summary>
+      <ol>
+        <li>Öppna <code>lunar-lander/index.html</code> och sök efter <code>const KAMERA</code>.</li>
+        <li>Ändra <code>stegTid: 0.07</code> till <code>0.03</code>. Spara, starta kameran och känn hur skeppet följer handen snabbare.</li>
+        <li>Bestäm sedan hur <b>du</b> vill styra. Kanske ska man luta huvudet, eller gapa för att störtdyka?</li>
+      </ol>
+      <div class="exempel">"Jag vill styra Lunar Lander genom att luta huvudet i stället för med handen. Förklara först hur det kan fungera, och gör sedan bara styrningen åt sidan."</div>
+      <p><b>Klart när:</b> du kan landa utan att röra tangentbordet, på ditt eget sätt.</p>
+    </details>
+
+    <details class="uppdrag">
+      <summary>🔴 <b>Uppdrag 4:</b> Fyll den tomma platsen i spelhallen med ditt eget spel</summary>
+      <ol>
+        <li>Skriv tre meningar: Vad gör man? Hur styr man? Hur vinner man?</li>
+        <li>Gör en <code>SPEC.md</code> och en <code>PLAN.md</code> tillsammans med Claude. <a href="#planera">Så gör du</a>.</li>
+        <li>Bygg steg 1 i en egen mapp och testa innan du går vidare.</li>
+        <li>När spelet går att spela lägger du till det i listan <code>SPEL</code> i <code>index.html</code>. Längst ner i listan finns en mall att kopiera.</li>
+      </ol>
+      <div class="exempel">"Jag vill göra ett eget spel. Så här tänker jag: … Ställ en fråga i taget till mig, så skriver vi en SPEC.md. Bygg inget än."</div>
+      <p><b>Klart när:</b> ditt spel har en egen ruta i spelhallen.</p>
+    </details>
+
+    <details class="uppdrag">
+      <summary>🔴 <b>Uppdrag 5:</b> Bygg ut Minispelskaos, i tre steg</summary>
+      <p>Så testar du själv: öppna Minispelskaos på datorn och klicka på adressen bredvid QR-koden. Då öppnas handkontrollen i en ny flik. Dra ut fliken till ett eget fönster, så att du ser båda samtidigt. I lobbyn kan du trycka bort de minispel du inte vill testa.</p>
+      <h3>🟢 5a. Rita om snöbollsbanan</h3>
+      <ol>
+        <li>Öppna <code>minispelskaos/spel/arena.js</code>. Där är <code>#</code> vägg och <code>.</code> mark.</li>
+        <li>Flytta några väggar. Varje rad ska ha exakt 24 tecken, och siffrorna 1 till 6 ska finnas kvar. Det är där spelarna startar.</li>
+      </ol>
+      <h3>🟡 5b. Ändra ett minispel</h3>
+      <ol>
+        <li>Öppna <code>minispelskaos/installningar.js</code>. Där finns inställningarna för alla minispel.</li>
+        <li>Ändra under <code>snoboll</code>: sätt <code>antalMynt</code> till <code>20</code> och <code>kastPaus</code> till <code>0.5</code>. Vad händer?</li>
+      </ol>
+      <h3>🔴 5c. Bygg ett eget minispel</h3>
+      <ol>
+        <li>Varje minispel är en egen fil i <code>minispelskaos/spel/</code>. Titta på <code>klockan.js</code>, som är ett av de enklaste.</li>
+        <li>Bestäm regeln i en mening, till exempel "tryck flest gånger på tio sekunder".</li>
+        <li>Be Claude om en första version som är så enkel som möjligt, och bygg sedan vidare.</li>
+      </ol>
+      <div class="exempel">"Läs minispelskaos/SPEC.md och spel/klockan.js. Jag vill bygga ett minispel där man ska … Gör den enklaste versionen först och förklara hur filen fungerar."</div>
+      <p><b>Klart när:</b> ditt minispel går att spela från lobbyn och ger poäng på topplistan.</p>
+    </details>
   </section>
 
   <h2 class="bra">Bra att veta</h2>
@@ -135,28 +255,34 @@
 
   <section>
     <h2>🛠️ Så är det uppbyggt</h2>
-    <p>Varje spel har en egen mapp på GitHub med två viktiga filer:</p>
+    <p>Varje spel har en egen mapp. Där finns alltid de här två:</p>
     <ul>
-      <li><code>index.html</code> är själva spelet: grafik, regler och ljud i en enda fil.</li>
-      <li><code>SPEC.md</code> är planen, alltså hur spelet ska fungera, skriven innan det byggdes.</li>
+      <li><code>index.html</code> är sidan man öppnar. I de mindre spelen, som Badminton, Lunar Lander och Blitzen, ligger hela spelet i den filen.</li>
+      <li><code>SPEC.md</code> är planen, alltså hur spelet ska fungera.</li>
     </ul>
-    <p class="tips">Högst upp i varje spel finns <code>INST</code>, där alla inställningar finns samlade. Där är det lättast att börja ändra.</p>
+    <p>De större spelen har flera filer. Inställningarna är lättast att börja ändra, och de finns här:</p>
+    <ul>
+      <li><b>De flesta spelen:</b> sök efter <code>const INST</code> i <code>index.html</code>.</li>
+      <li><b>Platforms:</b> <code>INST</code> i <code>index.html</code>, banorna i <code>banor.js</code> och hindren i <code>hinder.js</code>.</li>
+      <li><b>Coin Battle:</b> <code>INST</code> i <code>index.html</code> och arenorna i <code>arena.js</code>.</li>
+      <li><b>Minispelskaos:</b> <code>installningar.js</code>, och ett minispel per fil i mappen <code>spel</code>.</li>
+    </ul>
   </section>
 
   <section>
     <h2>🤖 Så bygger vi med Claude</h2>
     <ol>
       <li><b>Beskriv</b> vad du vill ändra eller bygga, så tydligt du kan.</li>
-      <li>Claude skriver koden och <b>sparar den på GitHub</b>.</li>
-      <li>Vänta en minut eller två och ladda om spelhallen. Nu är ändringen med!</li>
+      <li>Claude skriver koden. Be att få <b>testa innan den läggs ut</b>, för det som hamnar i spelhallen ser alla.</li>
       <li><b>Testa.</b> Blev det som du tänkt? Om inte, beskriv vad som är fel.</li>
+      <li>Säg till när det är bra, så läggs det ut. Vänta några minuter och ladda om spelhallen. Nu är ändringen med!</li>
       <li><b>En sak i taget.</b> Små steg är lättare att testa än stora.</li>
     </ol>
     <div class="exempel">"I Blitzen: lägg till en extra bomb som belöning om man förstör ett helt hus med en enda bomb."</div>
     <div class="exempel">"I badmintonspelet: gör så att datorn blir svårare för varje poäng den förlorar."</div>
-    <p class="tips">Går något sönder gör det inget. GitHub sparar varje version, så man kan alltid gå tillbaka.</p>
+    <p class="tips">Går något sönder gör det inget. GitHub sparar varje version som har lagts ut, så man kan alltid gå tillbaka.</p>
 
-    <h3>Större saker: planera först</h3>
+    <h3 id="planera">Större saker: planera först</h3>
     <p>Ska du bygga något större, som ett nytt spel eller en svår funktion? Bygg inte allt på en gång. Skriv två filer först:</p>
     <div class="filer">
       <div class="fil"><b>📋 SPEC.md: vad?</b><span>Hur ska det fungera när det är klart? Regler, styrning, poäng, utseende.</span></div>
@@ -169,22 +295,35 @@
     <p class="tips">Titta på <code>SPEC.md</code> för Lunar Lander och Blitzen på GitHub, så ser du hur en spec kan se ut.</p>
   </section>
 
-  <section>
-    <h2>💻 Köra lokalt på datorn</h2>
-    <p>Vill du testa direkt på din dator i stället för att vänta på GitHub efter varje ändring? Gör så här en gång:</p>
+  <section id="dator">
+    <h2>💻 Gör datorn redo</h2>
+    <p>Det här gör du bara en gång. Ta gärna hjälp av pappa.</p>
     <ol>
-      <li>Installera <a href="https://desktop.github.com" target="_blank" rel="noopener">GitHub Desktop</a> och logga in med ditt GitHub-konto.</li>
+      <li><b>GitHub-konto.</b> Du behöver ett eget konto på <a href="https://github.com" target="_blank" rel="noopener">GitHub</a>, och pappa måste bjuda in det till spelhallen. Tacka ja i mejlet som kommer. Man måste vara minst 13 år för att ha ett konto. Är du yngre gör ni det som har med GitHub tillsammans, på pappas konto.</li>
+      <li>Installera <a href="https://desktop.github.com" target="_blank" rel="noopener">GitHub Desktop</a> och logga in med kontot.</li>
       <li>Välj <i>File → Clone repository</i> och välj <b>BossKungen/playground</b>. Nu finns hela spelhallen i en mapp på datorn.</li>
       <li>Installera <a href="https://code.visualstudio.com" target="_blank" rel="noopener">Visual Studio Code</a> och öppna mappen (<i>File → Open Folder</i>).</li>
-      <li>I VS Code: klicka på rutorna till vänster (<i>Extensions</i>), sök på <b>Live Server</b> och installera.</li>
+      <li>I Visual Studio Code: klicka på rutorna till vänster (<i>Extensions</i>), sök på <b>Live Server</b> och installera.</li>
       <li>Högerklicka på <code>index.html</code> och välj <b>Open with Live Server</b>. Spelhallen öppnas i webbläsaren.</li>
     </ol>
-    <p>Nu syns varje ändring direkt när du sparar en fil. Live Server behövs också för att kameran ska fungera lokalt.</p>
-    <h3>Skicka upp och hämta ner ändringar</h3>
+    <p>Nu syns varje ändring direkt när du sparar en fil. Live Server behövs också för att kameran ska fungera på din dator.</p>
+  </section>
+
+  <section id="skicka">
+    <h2>🌍 Lägg ut det för alla</h2>
+    <p class="viktigt"><b>Push origin lägger ut ändringen på riktigt.</b> Efter några minuter får alla som öppnar spelhallen din version, och koden på GitHub kan vem som helst läsa. Skriv aldrig lösenord, adresser eller telefonnummer i filerna.</p>
+    <ol>
+      <li>Spela igenom det du har ändrat på datorn. Fungerar det från början till slut?</li>
+      <li>I GitHub Desktop: titta i listan att bara dina filer är med, och skriv vad du har ändrat.</li>
+      <li>Tryck på <b>Commit to main</b> och sedan <b>Push origin</b>.</li>
+      <li>Vänta några minuter och ladda om <a href="https://bosskungen.github.io/playground/" target="_blank" rel="noopener">spelhallen</a>. Webbläsaren kan visa den gamla versionen i ungefär tio minuter.</li>
+    </ol>
+    <h3>Om något blir fel</h3>
     <ul>
-      <li><b>Skicka upp</b> det du har gjort: i GitHub Desktop skriver du vad du har ändrat, trycker på <b>Commit to main</b> och sedan <b>Push origin</b>.</li>
-      <li><b>Hämta ner</b> det Claude har sparat på GitHub: tryck på <b>Fetch origin</b> och sedan <b>Pull origin</b>. Gör det alltid innan du börjar ändra själv!</li>
+      <li><b>Innan du har tryckt på Commit:</b> högerklicka på filen i GitHub Desktop och välj <i>Discard changes</i>. Då försvinner allt du har ändrat i den filen sedan sist.</li>
+      <li><b>När det redan är utlagt:</b> öppna <i>History</i>, högerklicka på din ändring och välj <i>Revert changes in commit</i>. Tryck sedan på <b>Push origin</b>.</li>
     </ul>
+    <p class="tips">Har du ändrat i flera filer samtidigt i Platforms eller Minispelskaos? Be Claude höja versionsnumret på filerna innan du lägger ut det, annars kan spelet bli tomt för den som har spelat nyss.</p>
   </section>
 
 </main>
