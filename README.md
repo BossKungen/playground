@@ -209,3 +209,6 @@ Ett partyspel för upp till 6 spelare: sex snabba minispel med topplista efter v
 3. Tryck **Starta**.
 
 Minispelen är Stoppa klockan, Färgföljden, Rulla nära kanten, Färgjakten, Kapplöpningen och Snöbollskriget. Sista spelet ger dubbla poäng. Alla behöver internet.
+
+## När du ändrar i flera filer samtidigt
+Webbläsaren sparar gamla skriptfiler en stund. Blandas de med nya kan spelet bli tomt. Därför har skripten i Platforms och Minispelskaos ett versionsnummer, till exempel `kompisar.js?v=19`. Höj numret i `platforms/index.html`, `minispelskaos/index.html` och `minispelskaos/spelare.html` när du ändrar i en av skriptfilerna.
