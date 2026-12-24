@@ -1,4 +1,4 @@
-# Minispelskaos – spec, version 1
+# Minispelskaos – spec, version 1.1
 
 ## Idén i en mening
 Upp till **sex spelare** tävlar i **sex snabba minispel** på en gemensam stor skärm, med **mobilen eller surfplattan som handkontroll**. Det ska vara kul från 9 år och uppåt.
