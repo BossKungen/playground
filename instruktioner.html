@@ -66,11 +66,11 @@
   .lank:hover { transform: translateY(-3px); background: #2f3554; }
   .lank b { display: block; font-size: 17px; }
   .lank span { font-size: 14px; opacity: 0.7; overflow-wrap: anywhere; }
-  .uppdrag { background: #262b44; border-radius: 12px; margin: 10px 0; padding: 0 16px; }
-  .uppdrag summary { cursor: pointer; padding: 14px 0; }
-  .uppdrag[open] { padding-bottom: 14px; }
-  .uppdrag .exempel, .uppdrag code { background: #1c2033; }
-  .uppdrag h3 { margin-top: 18px; }
+  .ide { background: #262b44; border-radius: 12px; margin: 10px 0; padding: 0 16px; }
+  .ide summary { cursor: pointer; padding: 14px 0; }
+  .ide[open] { padding-bottom: 14px; }
+  .ide .exempel, .ide code { background: #1c2033; }
+  .ide h3 { margin-top: 18px; }
   pre {
     background: #11131f; border-radius: 8px; padding: 12px 14px; margin: 10px 0;
     overflow-x: auto; font-size: 14px; line-height: 1.35;
@@ -121,7 +121,7 @@
     <ol>
       <li>Öppna GitHub Desktop och tryck på <b>Fetch origin</b>. Står det <b>Pull origin</b> sedan, tryck på det också. Då har du det senaste.</li>
       <li>Öppna mappen <b>playground</b> i Visual Studio Code, högerklicka på <code>index.html</code> och välj <b>Open with Live Server</b>.</li>
-      <li>Öppna filen som står i uppdraget och ändra <b>en sak</b>.</li>
+      <li>Välj en idé, öppna filen som står där och ändra <b>en sak</b>.</li>
       <li>Spara med <b>Ctrl+S</b> (<b>Cmd+S</b> på Mac). Titta i webbläsaren vad som hände.</li>
       <li>Blev det bra? Då kan du <a href="#skicka">lägga ut det</a> så att alla får det.</li>
     </ol>
@@ -129,11 +129,12 @@
   </section>
 
   <section>
-    <h2>🚀 Dina uppdrag</h2>
-    <p>Tryck på ett uppdrag för att se hur du börjar. Fråga Claude tillsammans med pappa när du vill ha hjälp.</p>
+    <h2>💡 Förslag på vad du kan göra</h2>
+    <p>Välj det som verkar roligast, i vilken ordning du vill, eller hitta på något helt eget. Tryck på en idé för att se hur du kan börja. Fråga Claude tillsammans med pappa när du vill ha hjälp.</p>
+    <p class="tips">🟢 lätt att börja med &nbsp; 🟡 lite klurigare &nbsp; 🔴 större bygge</p>
 
-    <details class="uppdrag">
-      <summary>🟢 <b>Uppdrag 1:</b> Ändra inställningarna i ett spel</summary>
+    <details class="ide">
+      <summary>🟢 <b>Ändra inställningarna i ett spel</b></summary>
       <ol>
         <li>Öppna <code>badminton/index.html</code>.</li>
         <li>Tryck Ctrl+F (Cmd+F på Mac) och sök efter <code>const INST</code>. Där står alla inställningar, med en förklaring efter varje.</li>
@@ -142,11 +143,11 @@
       </ol>
       <p class="tips">Ändra bara siffran, och låt kommatecknet vara kvar. Decimaler skrivs med punkt.</p>
       <div class="exempel">"Förklara inställningarna i INST i badminton/index.html. Vilka tre ska jag ändra för att göra spelet roligare?"</div>
-      <p><b>Klart när:</b> du har ändrat tre siffror och spelet känns som ditt.</p>
+      <p>Fortsätt ändra tills spelet känns som ditt.</p>
     </details>
 
-    <details class="uppdrag">
-      <summary>🟢 <b>Uppdrag 2:</b> Rita bana 4 i Platforms</summary>
+    <details class="ide">
+      <summary>🟢 <b>Rita bana 4 i Platforms</b></summary>
       <p>Banorna ritas med tecken i <code>platforms/banor.js</code>. Varje tecken är en ruta. Börja med den här lilla banan och rita om den:</p>
 <pre id="bana4">  {
     namn: "Bana 4",
@@ -185,23 +186,36 @@
         <span><code>&lt;</code> <code>&gt;</code> rörlig plattform</span><span><code>b</code> buske</span><span><code>g</code> gräs</span><span><code>m</code> svamp</span>
       </div>
       <div class="exempel">"Titta på min bana 4 i platforms/banor.js. Går den att klara? Ge mig tre idéer som gör den roligare, men låt mig rita själv."</div>
-      <p><b>Klart när:</b> du har klarat din egen bana från start till mål. Den kommer med i Kapplöpningen i Minispelskaos också!</p>
+      <p>Kan du klara din egen bana från start till mål? Den kommer med i Kapplöpningen i Minispelskaos också!</p>
       <p class="tips">Blir skärmen tom saknas det oftast ett citattecken eller ett kommatecken. Tryck Ctrl+Z tills det fungerar igen.</p>
     </details>
 
-    <details class="uppdrag">
-      <summary>🟡 <b>Uppdrag 3:</b> Gör kamerastyrningen i Lunar Lander till din egen</summary>
+    <details class="ide">
+      <summary>🟡 <b>Gör kamerastyrningen i Lunar Lander till din egen</b></summary>
       <ol>
         <li>Öppna <code>lunar-lander/index.html</code> och sök efter <code>const KAMERA</code>.</li>
         <li>Ändra <code>stegTid: 0.07</code> till <code>0.03</code>. Spara, starta kameran och känn hur skeppet följer handen snabbare.</li>
         <li>Bestäm sedan hur <b>du</b> vill styra. Kanske ska man luta huvudet, eller gapa för att störtdyka?</li>
       </ol>
       <div class="exempel">"Jag vill styra Lunar Lander genom att luta huvudet i stället för med handen. Förklara först hur det kan fungera, och gör sedan bara styrningen åt sidan."</div>
-      <p><b>Klart när:</b> du kan landa utan att röra tangentbordet, på ditt eget sätt.</p>
+      <p>Kan du landa utan att röra tangentbordet, på ditt eget sätt?</p>
     </details>
 
-    <details class="uppdrag">
-      <summary>🔴 <b>Uppdrag 4:</b> Fyll den tomma platsen i spelhallen med ditt eget spel</summary>
+    <details class="ide">
+      <summary>🟡 <b>Styr Badminton 3D med en PS5-kontroll</b></summary>
+      <p>Spelet kan inte det här än, så du bygger det själv. Webbläsaren kan läsa av kontrollen med något som heter <b>Gamepad API</b>.</p>
+      <ol>
+        <li><b>Koppla in kontrollen</b> med USB-kabel till datorn. Eller trådlöst: håll in <b>Create</b> och <b>PS-knappen</b> tills lampan blinkar snabbt, och välj kontrollen i datorns Bluetooth-inställningar.</li>
+        <li><b>Bestäm knapparna.</b> Till exempel vänster spak för att springa och sikta, ✕ för slag, ◯ för smash och △ för hopp.</li>
+        <li>Öppna <code>badminton-3d/index.html</code> och sök efter <code>STYRNINGEN</code>. Där finns tangentbordet och styrspaken. Kontrollen ska göra samma saker.</li>
+        <li><b>Börja litet:</b> få spelaren att springa med spaken. Lägg till en knapp i taget sedan.</li>
+      </ol>
+      <div class="exempel">"Jag vill styra Badminton 3D med en PS5-kontroll genom Gamepad API. Börja med att bara låta vänster spak styra spelaren. Tangentbord och touch ska fungera som förut. Förklara hur koden fungerar."</div>
+      <p class="tips">Händer inget? Klicka på spelet och tryck på en knapp på kontrollen. Webbläsaren ser den inte förrän du har gjort det.</p>
+    </details>
+
+    <details class="ide">
+      <summary>🔴 <b>Fyll den tomma platsen i spelhallen med ditt eget spel</b></summary>
       <ol>
         <li>Skriv tre meningar: Vad gör man? Hur styr man? Hur vinner man?</li>
         <li>Gör en <code>SPEC.md</code> och en <code>PLAN.md</code> tillsammans med Claude. <a href="#planera">Så gör du</a>.</li>
@@ -209,30 +223,30 @@
         <li>När spelet går att spela lägger du till det i listan <code>SPEL</code> i <code>index.html</code>. Längst ner i listan finns en mall att kopiera.</li>
       </ol>
       <div class="exempel">"Jag vill göra ett eget spel. Så här tänker jag: … Ställ en fråga i taget till mig, så skriver vi en SPEC.md. Bygg inget än."</div>
-      <p><b>Klart när:</b> ditt spel har en egen ruta i spelhallen.</p>
+      <p>Sedan har ditt spel en egen ruta i spelhallen!</p>
     </details>
 
-    <details class="uppdrag">
-      <summary>🔴 <b>Uppdrag 5:</b> Bygg ut Minispelskaos, i tre steg</summary>
+    <details class="ide">
+      <summary>🔴 <b>Bygg ut Minispelskaos</b></summary>
       <p>Så testar du själv: öppna Minispelskaos på datorn och klicka på adressen bredvid QR-koden. Då öppnas handkontrollen i en ny flik. Dra ut fliken till ett eget fönster, så att du ser båda samtidigt. I lobbyn kan du trycka bort de minispel du inte vill testa.</p>
-      <h3>🟢 5a. Rita om snöbollsbanan</h3>
+      <h3>🟢 Rita om snöbollsbanan</h3>
       <ol>
         <li>Öppna <code>minispelskaos/spel/arena.js</code>. Där är <code>#</code> vägg och <code>.</code> mark.</li>
         <li>Flytta några väggar. Varje rad ska ha exakt 24 tecken, och siffrorna 1 till 6 ska finnas kvar. Det är där spelarna startar.</li>
       </ol>
-      <h3>🟡 5b. Ändra ett minispel</h3>
+      <h3>🟡 Ändra ett minispel</h3>
       <ol>
         <li>Öppna <code>minispelskaos/installningar.js</code>. Där finns inställningarna för alla minispel.</li>
         <li>Ändra under <code>snoboll</code>: sätt <code>antalMynt</code> till <code>20</code> och <code>kastPaus</code> till <code>0.5</code>. Vad händer?</li>
       </ol>
-      <h3>🔴 5c. Bygg ett eget minispel</h3>
+      <h3>🔴 Bygg ett eget minispel</h3>
       <ol>
         <li>Varje minispel är en egen fil i <code>minispelskaos/spel/</code>. Titta på <code>klockan.js</code>, som är ett av de enklaste.</li>
         <li>Bestäm regeln i en mening, till exempel "tryck flest gånger på tio sekunder".</li>
         <li>Be Claude om en första version som är så enkel som möjligt, och bygg sedan vidare.</li>
       </ol>
       <div class="exempel">"Läs minispelskaos/SPEC.md och spel/klockan.js. Jag vill bygga ett minispel där man ska … Gör den enklaste versionen först och förklara hur filen fungerar."</div>
-      <p><b>Klart när:</b> ditt minispel går att spela från lobbyn och ger poäng på topplistan.</p>
+      <p>Sedan kan alla spela ditt minispel från lobbyn och få poäng på topplistan!</p>
     </details>
   </section>
 

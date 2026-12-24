@@ -5,7 +5,7 @@ En egen spelhall. Startsidan (`index.html`) visar alla spel, och varje spel ligg
 ```
 playground/
 ├── index.html          ← startsidan med alla spel
-├── instruktioner.html  ← "Börja här": instruktioner, länkar och uppdrag
+├── instruktioner.html  ← "Börja här": instruktioner, länkar och idéer
 ├── badminton/
 │   ├── index.html      ← badmintonspelet
 │   └── SPEC.md         ← planen för spelet
@@ -213,4 +213,4 @@ Ett partyspel för upp till 6 spelare: sex snabba minispel med topplista efter v
 Minispelen är Stoppa klockan, Färgföljden, Rulla nära kanten, Färgjakten, Kapplöpningen och Snöbollskriget. Sista spelet ger dubbla poäng. Alla behöver internet.
 
 ## När du ändrar i flera filer samtidigt
-Webbläsaren sparar gamla skriptfiler en stund. Blandas de med nya kan spelet bli tomt. Därför har skripten i Platforms och Minispelskaos ett versionsnummer, till exempel `kompisar.js?v=21`. Höj numret i `platforms/index.html`, `minispelskaos/index.html` och `minispelskaos/spelare.html` när du ändrar i en av skriptfilerna.
+Webbläsaren sparar gamla skriptfiler en stund. Blandas de med nya kan spelet bli tomt. Därför har skripten i Platforms och Minispelskaos ett versionsnummer, till exempel `kompisar.js?v=22`. Höj numret i `platforms/index.html`, `minispelskaos/index.html` och `minispelskaos/spelare.html` när du ändrar i en av skriptfilerna.
