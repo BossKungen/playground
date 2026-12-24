@@ -184,7 +184,7 @@
       c.fillText(text, b / 2, h / 2 + 6, b * 0.92);
     }) });
   }
-  const skyltar = [skylt("BADMINTON 3D", 5, "#16213c", "#ffb627"), skylt("PLAYGROUND", 5, "#ffb627", "#16213c"), skylt("SPELHALLEN", 5, "#b8325f", "#ffffff")];
+  const skyltar = [skylt("FALK OPEN", 5, "#16213c", "#ffb627"), skylt("God Jul", 5, "#ffb627", "#16213c"), skylt("HELLO", 5, "#b8325f", "#ffffff")];
   function stallSkylt(i, x, z, vrid) {
     const g = new THREE.Group();
     const kant = mat("#101828", 0.8);
