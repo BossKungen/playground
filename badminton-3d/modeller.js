@@ -410,7 +410,7 @@
 
     if (lage === "spel" && boll.iLuften && boll.landar && !boll.natFel) {
       const { x, z } = boll.landar;
-      const min = senastSlog === datorn;
+      const min = senastSlog === datorn && !(typeof tittar !== "undefined" && tittar);      // på den stora skärmen är ringen alltid vit
       const farg = !min ? "#ffffff" : iTraffzon(du) ? "#b6ff5c" : "#ffb627";
       lagg(landRing, x, z, farg, min ? 1 : 0.7);
       landRing.material.opacity = min ? 1 : 0.5;

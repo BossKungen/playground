@@ -84,6 +84,13 @@ Slå när bollen är precis utom räckhåll, så kastar sig spelaren. Räddninge
 - Skärmarna pratar **direkt** med varandra (WebRTC via PeerJS) och har en **reservväg** via öppna meddelandetjänster (MQTT: EMQX och HiveMQ). Reservvägen behövs när nätverket stoppar den direkta. Tjänsterna är gratis och öppna, så inget annat än platser, slag, poäng och de låsta namnen skickas, och de har inga garantier.
 - Allt om detta finns i `kompis.js`.
 
+## Två mobiler och en stor skärm
+- Välj **Spela mot en annan spelare** och sedan **Två mobiler, visa matchen här** på datorn. Två mobiler skannar koden eller skriver siffrorna, och matchen börjar när båda är med.
+- Man spelar på sin mobil som i en vanlig match. Datorn visar matchen från den gulas sida, med ställning, ljud och repriser.
+- Den som går med först är gul. Den mobilen skickar läget till datorn, som visar det ungefär 0,15 sekunder senare.
+- Lämnar någon matchen visar datorn koden igen.
+- Allt om detta finns i `tv.js`.
+
 ## Cup
 - Välj **Spela cup** i menyn, och sedan mot datorn eller med kompisar.
 - **Mot datorn:** du och sju motståndare. De är olika bra och har olika spelstil: någon smashar ofta, någon missar nästan aldrig och någon siktar dit du inte står. Den första är en av de lättare.

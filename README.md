@@ -14,6 +14,7 @@ playground/
 │   ├── modeller.js     ← hallen och spelarna som 3D-modeller
 │   ├── kompis.js       ← menyn och spelet mot en annan spelare
 │   ├── cup.js          ← cupen: lottning, cupträd och motståndare
+│   ├── tv.js           ← två mobiler spelar och datorn visar matchen
 │   ├── repris.js       ← repriserna i slow motion
 │   ├── test.html       ← testsida för nyheter i spelet
 │   ├── lib/            ← Three.js, PeerJS och QR-koden (MIT-licens)

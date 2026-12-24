@@ -40,7 +40,7 @@
   #pek { display: none; }
   body.pek #pek { display: block; }
   body.pek #meny .styrknapp { display: none; }      /* med touch behövs inget val av tangenter */
-  body.pek .hjalp, body.repris .hjalp, body.repris #pek { display: none; }
+  body.pek .hjalp, body.repris .hjalp, body.repris #pek, body.tv .hjalp, body.tv #pek { display: none !important; }
   /* hela vänstra halvan av skärmen är styrspak, så man behöver inte titta på fingret */
   #spakYta { position: fixed; left: 0; top: 60px; bottom: 0; width: 50%; touch-action: none; }
   #spak {
@@ -108,6 +108,9 @@
   .kodrad { display: flex; align-items: center; justify-content: center; gap: 16px; flex-wrap: wrap; }
   #cQr { position: static; display: block; width: min(170px, 38vh); height: auto; background: #fff; border-radius: 12px; }
   #cKod { font: bold 40px system-ui, sans-serif; letter-spacing: 5px; color: #ffb627; }
+  #tQr { position: static; display: block; width: min(240px, 38vh); height: auto; background: #fff; border-radius: 12px; }
+  #tKod { font: bold 46px system-ui, sans-serif; letter-spacing: 6px; color: #ffb627; }
+  #tLista { list-style: none; margin: 12px 0 0; padding: 0; font-size: 19px; line-height: 1.7; }
   #cLista { list-style-position: inside; margin: 12px 0 0; padding: 0; font-size: 17px; line-height: 1.6; }
   #cLista .borta { opacity: 0.5; }
   #cTrad { display: flex; gap: 10px; }
@@ -203,6 +206,7 @@
     <div data-sida="kompis">
       <p>Ni spelar på varsin skärm. En startar och den andra går med.</p>
       <button id="mStarta" class="stor gul">Starta en match</button>
+      <button id="mTv" class="stor bla">📺 Två mobiler, visa matchen här</button>
       <div class="eller">eller gå med i en match eller cup</div>
       <form id="mGaMed">
         <input id="mKod" inputmode="numeric" maxlength="5" placeholder="12345" autocomplete="off" aria-label="Matchkod">
@@ -217,6 +221,14 @@
       <div id="mRum">·····</div>
       <p id="mVardStatus" class="status"></p>
       <button class="lank" data-till="kompis">Avbryt</button>
+    </div>
+    <div data-sida="tv">
+      <p>Skanna koden med två mobiler. Ni spelar på mobilerna, och matchen visas här.</p>
+      <div class="kodrad"><canvas id="tQr" width="440" height="440"></canvas><div id="tKod"></div></div>
+      <ol id="tLista"></ol>
+      <p id="tStatus" class="status"></p>
+      <button id="tFortsatt" class="stor gul">Fortsätt titta</button>
+      <button id="tSluta" class="lank">Sluta visa</button>
     </div>
     <div data-sida="gast">
       <p id="mGastStatus" class="status"></p>
@@ -893,6 +905,7 @@ let duellSlag = 0;
 let langstaDuell = 0;
 let menyOppen = true;
 let kompis = null;         // matchen mot en annan spelare, se kompis.js
+const tvPa = () => typeof tittar !== "undefined" && !!tittar;      // visar vi två mobilers match? Se tv.js
 let bollTakt = 1;          // mot en kompis flyger dina bollar lite långsammare, så att nätets fördröjning inte syns
 let meddelande = "";
 let hurra = 0;             // > 0 när publiken hoppar och jublar
@@ -991,6 +1004,7 @@ function startaServe() {
 }
 
 function begarNyMatch() {
+  if (tvPa()) return;                  // den stora skärmen tittar bara
   if (cup.iMatch()) cup.vidare();
   else if (kompis) kompis.nyMatch();
   else nyMatch();
@@ -1224,7 +1238,7 @@ function ritaLandning() {
   if (repris.aktiv) return;
   if (lage !== "spel" || !boll.iLuften || !boll.landar || boll.natFel) return;
   const { x, z } = boll.landar;
-  if (senastSlog === du) { ring(x, z, 0.3, "rgba(255,255,255,0.5)", 2); return; }
+  if (senastSlog === du || tvPa()) { ring(x, z, 0.3, "rgba(255,255,255,0.5)", 2); return; }
   const farg = iTraffzon(du) ? "#b6ff5c" : "#ffb627";
   const kvar = Math.max(0, (boll.slagPunkt.tid - tid) / (boll.slagPunkt.tid - boll.slagPunkt.start));
   ctx.globalAlpha = 0.25;
@@ -1410,7 +1424,7 @@ function ritaSkuggor() {
 }
 
 // Siktet syns så fort bollen är på väg till dig, eller när du servar
-function arLaddning() { return !repris.aktiv && du.laddar && ((lage === "spel" && bollTillDig()) || (lage === "serve" && servare === du)); }
+function arLaddning() { return !repris.aktiv && !tvPa() && du.laddar && ((lage === "spel" && bollTillDig()) || (lage === "serve" && servare === du)); }
 
 function laddFarg() {
   const zon = gronZon();
@@ -1520,7 +1534,7 @@ function ritaPoang() {
     });
   });
   if (duellSlag > 1) text("Bollduell: " + duellSlag + "   Längsta: " + Math.max(langstaDuell, duellSlag), x, y + hojden + 17 * ui, 12, "#e8edf3", "left");
-  if (kompis && lage === "serve" && poang.du + poang.datorn + setSiffror.length === 0) {
+  if ((kompis || tvPa()) && lage === "serve" && poang.du + poang.datorn + setSiffror.length === 0) {
     text(rader[0].namn + " mot " + rader[1].namn, bredd / 2, y + hojden + 30 * ui, 20, "#fff");
   }
 }
@@ -1540,9 +1554,10 @@ function ritaMeddelande() {
   text(meddelande, bredd / 2, y, storlek, "#fff");
   if (lage === "slut") {
     text("Set: " + setSiffror.join(", "), bredd / 2, y + 28 * ui, 18, "#ffd54f");
+    if (tvPa()) return;
     const vidare = cup.iMatch() ? "för att gå vidare" : "för en ny match";
     text(pekskarm ? "Tryck på SLÅ " + vidare : "Tryck ENTER " + vidare, bredd / 2, y + 54 * ui, 16, "#fff");
-  } else if (lage === "serve" && !du.laddar) {
+  } else if (lage === "serve" && !du.laddar && !tvPa()) {
     text(servare === du ? "Bollen måste landa i den gula rutan" : "Du tar emot i den gula rutan", bredd / 2, y + 28 * ui, 15, "#e8edf3");
   }
 }
@@ -1925,7 +1940,8 @@ function loop(nu) {
   forraTid = nu;
   // spelet väntar tills hallen är laddad, när menyn är öppen och när kompisen är borta
   if (vy !== "3d" || modeller) {
-    if (kompis ? kompis.vantar() : menyOppen) tid += dt;
+    if (tvPa()) tittar.spela(dt);
+    else if (kompis ? kompis.vantar() : menyOppen) tid += dt;
     else if (repris.aktiv) repris.spela(dt);
     else if (repris.vantarPaKompis()) tid += dt;
     else { uppdatera(dt); repris.efter(dt); }
@@ -1966,9 +1982,10 @@ requestAnimationFrame(loop);
 </script>
 <!-- 3D-biblioteket Three.js (MIT-licens) och våra egna modeller -->
 <script src="lib/three.min.js"></script>
-<script src="modeller.js"></script>
-<script src="kompis.js"></script>
-<script src="cup.js"></script>
+<script src="modeller.js?v=5"></script>
+<script src="kompis.js?v=5"></script>
+<script src="cup.js?v=5"></script>
+<script src="tv.js?v=5"></script>
 <script>if (!modeller && !modellerKanInte) ingaModeller();</script>
 </body>
 </html>

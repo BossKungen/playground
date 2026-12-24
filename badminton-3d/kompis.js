@@ -14,7 +14,7 @@
 //  Det enda som skickas är spelet: platser, slag och poäng, och namnen i låst form.
 // =====================================================================
 const natverk = (function () {
-  const VERSION = 4;               // båda måste ha samma, annars räknar spelen olika
+  const VERSION = 5;               // båda måste ha samma, annars räknar spelen olika
   const SERVRAR = window.TESTSERVRAR || {
     peer: { config: { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun.cloudflare.com:3478" }] } },
     mqtt: ["wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt"],
@@ -31,7 +31,8 @@ const natverk = (function () {
   // ===================================================================
   const meny = $("meny");
   let harSpelat = false, sidan = "start";
-  const cupen = () => (typeof cup === "undefined" ? null : cup);      // cup.js laddas efter den här filen
+  const cupen = () => (typeof cup === "undefined" ? null : cup);      // cup.js och tv.js laddas efter den här filen
+  const stora = () => (typeof tv === "undefined" ? null : tv);
   function visaSida(namn) {
     sidan = namn;
     for (const d of meny.querySelectorAll("[data-sida]")) d.classList.toggle("visa", d.dataset.sida === namn);
@@ -97,7 +98,7 @@ const natverk = (function () {
   $("mNamn").onchange = $("mLand").onchange = () => sparaNamn($("mNamn").value, $("mLand").value);
   $("mNamnrad").onsubmit = (e) => { e.preventDefault(); $("mNamn").blur(); };
 
-  $("menyKnapp").onclick = () => { $("menyKnapp").blur(); oppnaMeny((cupen() && cup.sida()) || (kompis ? "match" : "start")); };
+  $("menyKnapp").onclick = () => { $("menyKnapp").blur(); oppnaMeny((cupen() && cup.sida()) || (stora() && tv.sida()) || (kompis ? "match" : "start")); };
   $("mFortsatt").onclick = $("mTillbaka").onclick = stangMeny;
   const reprisknappar = meny.querySelectorAll(".reprisknapp");
   function visaRepris() { for (const k of reprisknappar) k.textContent = "Repriser: " + (repris.pa ? "på" : "av"); }
@@ -111,7 +112,7 @@ const natverk = (function () {
   };
   $("mKompis").onclick = () => visaSida("kompis");
   for (const k of meny.querySelectorAll("[data-till]")) {
-    k.onclick = () => { stangRum(); visaSida(k.dataset.till); };
+    k.onclick = () => { stangRum(); if (stora()) tv.lamna(); visaSida(k.dataset.till); };
   }
   $("mStarta").onclick = () => oppnaRum(String(10000 + Math.floor(Math.random() * 90000)), true);
   $("mGaMed").onsubmit = (e) => {
@@ -272,12 +273,13 @@ const natverk = (function () {
   const franText = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
 
   // iCup finns när matchen är en del av en cup, och är cupens svar på det som händer
-  function oppnaRum(kod, vard, iCup = null) {
+  // viaTv är sant när en stor skärm har parat ihop två mobiler, se tv.js
+  function oppnaRum(kod, vard, iCup = null, viaTv = false) {
     stangRum();
     const status = (t) => { if (iCup) iCup.status(/olika/.test(t) ? t : ""); else visaStatus(t); };
-    if (!iCup) visaSida(vard ? "vard" : "gast");
-    status(vard ? "Kopplar upp …" : "Letar efter matchen " + kod + " …");
-    if (vard && !iCup) {
+    if (!iCup) visaSida(vard && !viaTv ? "vard" : "gast");
+    status(viaTv ? "Kopplar ihop er …" : vard ? "Kopplar upp …" : "Letar efter matchen " + kod + " …");
+    if (vard && !iCup && !viaTv) {
       $("mRum").textContent = kod;
       hamta("lib/qrcode.js").then(() => ritaQR(kod, $("mQr"))).catch(() => { $("mQr").style.display = "none"; });
     }
@@ -323,6 +325,7 @@ const natverk = (function () {
       }
       if (!vard && m.till === jag && m.f !== den && (!den || (iCup && m.t === "valkommen"))) {
         if (m.t === "cup" && !iCup) { stangRum(); cup.gaMed(kod); return; }           // koden hörde till en cup
+        if (m.t === "tv" && !iCup && stora()) { stangRum(); tv.gaMed(kod); return; }   // koden hörde till en stor skärm
         if (m.t === "valkommen") { den = m.f; borjaMatch(); }
         if (m.t === "fullt") status("Det spelar redan två i den matchen.");
         if (m.t === "version") status("Ni har olika versioner av spelet. Ladda om sidan på båda och försök igen.");
@@ -391,6 +394,7 @@ const natverk = (function () {
     }
     function avsluta(text) {
       stangMatchen();
+      if (stora()) tv.lamna();
       if (location.search) try { history.replaceState(null, "", location.pathname); } catch (fel) {}
       if (text) { $("mSlutText").textContent = text; oppnaMeny("slut"); }
     }
@@ -529,7 +533,8 @@ const natverk = (function () {
           const lang = nu() - borjan > 12000;
           // Visar vad som fungerar, så att man kan se varför en enhet inte kommer med
           const lage = lang ? " (Direkt: " + (vagar[0].framme() ? "ja" : "nej") + ", reserv: " + vagar.slice(1).filter((v) => v.oppen()).length + " av " + (vagar.length - 1) + ")" : "";
-          if (vard) status((nagon || vagar[0].framme() ? "Väntar på din kompis …" : lang ? "Får ingen kontakt med nätet. Kolla att du har internet." : "Kopplar upp …") + lage);
+          if (viaTv) status("Kopplar ihop er …" + lage);
+          else if (vard) status((nagon || vagar[0].framme() ? "Väntar på din kompis …" : lang ? "Får ingen kontakt med nätet. Kolla att du har internet." : "Kopplar upp …") + lage);
           else if (!/olika|redan/.test($("mGastStatus").textContent) && lang) {
             status((nagon || vagar[0].framme() ? "Hittar ingen match med koden " + kod + ". Kolla siffrorna, och att din kompis har kvar koden på skärmen." : "Får ingen kontakt med nätet. Kolla att du har internet.") + lage);
           }
@@ -569,7 +574,7 @@ const natverk = (function () {
   // Det som cupen (cup.js) använder härifrån
   return {
     $, nu, VERSION, LANDER, EC, slumpId, stadaNamn, riktigtLand, bytMotstandare, tillText, franText,
-    visaSida, oppnaMeny, stangMeny, oppnaRum, stangMatchen, vagarna, ritaQR, hamta,
+    visaSida, oppnaMeny, stangMeny, oppnaRum, stangRum, stangMatchen, vagarna, ritaQR, hamta,
     sida: () => sidan,
     sagHejda() { if (rum) rum.sagHejda(); },
   };
