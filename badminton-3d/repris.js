@@ -53,7 +53,7 @@ const repris = (function () {
     while (film.length && tid - film[0].tid > MINNE) film.shift();
     if (lage === "spel" && duellSlag !== forraSlag) {
       forraSlag = duellSlag;
-      traffar.push({ tid, vem: senastSlog, typ: senastSlog.slagTyp, hopp: !!senastSlog.hoppslag, x: boll.x, y: boll.y, z: boll.z });
+      traffar.push({ tid, vem: senastSlog, typ: senastSlog.slagTyp, hopp: !!senastSlog.hoppslag, ljud: senasteSlagLjud, x: boll.x, y: boll.y, z: boll.z });
     }
     if (plan && (nedrakning -= dt) <= 0) starta();
   }
@@ -127,7 +127,7 @@ const repris = (function () {
     const t = traffar[nastaTraff];
     if (t && klocka >= t.tid) {
       nastaTraff++;
-      ljud(t.typ === "smash" ? "smash" : "slag");
+      ljud(t.ljud);
       traffRing = { x: t.x, y: t.y, z: t.z, tid: 0.25, stor: t.typ === "smash" };
     }
     if (klocka >= scen.till) { if (scener.length) nastaScen(); else slut(); }
@@ -183,7 +183,7 @@ const repris = (function () {
     hoppa();
   }, true);
   addEventListener("keydown", (e) => {
-    if (!api.aktiv || menyOppen || !["Enter", " ", "s", "S", "Escape"].includes(e.key)) return;
+    if (!api.aktiv || menyOppen || !["Enter", " ", bindningar.smash, "Escape"].includes(tangentNamn(e))) return;
     e.preventDefault(); e.stopPropagation();
     if (!e.repeat) hoppa();
   }, true);

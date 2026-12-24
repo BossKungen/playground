@@ -39,6 +39,7 @@
   /* ---------- mobil och surfplatta ---------- */
   #pek { display: none; }
   body.pek #pek { display: block; }
+  body.pek #meny .styrknapp { display: none; }      /* med touch behövs inget val av tangenter */
   body.pek .hjalp, body.repris .hjalp, body.repris #pek { display: none; }
   /* hela vänstra halvan av skärmen är styrspak, så man behöver inte titta på fingret */
   #spakYta { position: fixed; left: 0; top: 60px; bottom: 0; width: 50%; touch-action: none; }
@@ -176,12 +177,7 @@
   </div>
 </div>
 
-<div class="hjalp">
-  <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> spring &nbsp;·&nbsp;
-  <kbd>Mellanslag</kbd> håll in och släpp för att slå &nbsp;·&nbsp;
-  <kbd>S</kbd> smash &nbsp;·&nbsp; <kbd>W</kbd> hoppa &nbsp;·&nbsp;
-  <kbd>←</kbd> <kbd>→</kbd> sikta medan du håller in
-</div>
+<div class="hjalp"></div>
 
 <button id="menyKnapp" title="Meny">☰</button>
 <div id="vantar" role="status"></div>
@@ -202,6 +198,7 @@
       <button id="mKompis" class="stor bla">Spela mot en annan spelare</button>
       <button id="mCup" class="stor bla">🏆 Spela cup</button>
       <button class="lank reprisknapp"></button>
+      <button class="lank styrknapp"></button>
     </div>
     <div data-sida="kompis">
       <p>Ni spelar på varsin skärm. En startar och den andra går med.</p>
@@ -230,6 +227,7 @@
       <button id="mTillbaka" class="stor gul">Fortsätt spela</button>
       <button id="mLamna" class="stor bla">Lämna matchen</button>
       <button class="lank reprisknapp"></button>
+      <button class="lank styrknapp"></button>
     </div>
     <div data-sida="cupval">
       <p>Vinn alla dina matcher så vinner du cupen!</p>
@@ -396,15 +394,24 @@ function anpassaStorlek() {
 //  STYRNINGEN – tangentbord och styrspak ger samma svar
 // =====================================================================
 const tangenter = {};
+
+// Tangenterna går att välja i menyn (☰). Vill man byta en tangent ändrar man bara här.
+const STYRSATT = {
+  wasd:  { namn: "WASD",  vanster: "a", hoger: "d", fram: "w", bak: "s", smash: "j", hoppa: "k" },
+  pilar: { namn: "Pilar", vanster: "ArrowLeft", hoger: "ArrowRight", fram: "ArrowUp", bak: "ArrowDown", smash: "s", hoppa: "w" },
+};
+let styrsatt = "wasd";
+try { if (localStorage.getItem("badminton3d-styrning") === "pilar") styrsatt = "pilar"; } catch (fel) {}
+let bindningar = STYRSATT[styrsatt];
 const spak = { id: null, x: 0, y: 0, bottenX: 0, bottenY: 0 };
 
 // Åt vilket håll styr man? x = åt sidan, z = framåt/bakåt, båda från -1 till 1.
 function styrning() {
   let x = spak.x, z = -spak.y;
-  if (tangenter["ArrowLeft"]) x -= 1;
-  if (tangenter["ArrowRight"]) x += 1;
-  if (tangenter["ArrowUp"]) z += 1;
-  if (tangenter["ArrowDown"]) z -= 1;
+  if (tangenter[bindningar.vanster]) x -= 1;
+  if (tangenter[bindningar.hoger]) x += 1;
+  if (tangenter[bindningar.fram]) z += 1;
+  if (tangenter[bindningar.bak]) z -= 1;
   const langd = Math.hypot(x, z);
   return langd > 1 ? { x: x / langd, z: z / langd } : { x, z };
 }
@@ -412,13 +419,36 @@ function styrning() {
 // Vart siktar man i sidled? Räknas för sig, så att snett framåt ändå ger ett helt slag åt sidan.
 function siktning() {
   let x = spak.x * 1.4;
-  if (tangenter["ArrowLeft"]) x -= 1;
-  if (tangenter["ArrowRight"]) x += 1;
+  if (tangenter[bindningar.vanster]) x -= 1;
+  if (tangenter[bindningar.hoger]) x += 1;
   return Math.max(-1, Math.min(1, x));
 }
 
 // "S" och "s" ska vara samma tangent
 function tangentNamn(e) { return e.key.length === 1 ? e.key.toLowerCase() : e.key; }
+
+// Hjälptexten och knappen i menyn visar alltid de tangenter som gäller
+function visaStyrning() {
+  const tecken = { ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓" };
+  const kbd = (...lista) => lista.map((t) => `<kbd>${tecken[t] || t.toUpperCase()}</kbd>`).join(" ");
+  const b = bindningar, mellan = " &nbsp;·&nbsp; ";
+  document.querySelector(".hjalp").innerHTML = [
+    kbd(b.fram, b.vanster, b.bak, b.hoger) + " spring",
+    "<kbd>Mellanslag</kbd> håll in och släpp för att slå",
+    kbd(b.smash) + " smash",
+    kbd(b.hoppa) + " hoppa",
+    kbd(b.vanster, b.hoger) + " sikta medan du håller in",
+  ].join(mellan);
+  for (const k of document.querySelectorAll(".styrknapp")) k.textContent = "⌨️ Styrning: " + b.namn + " (tryck för att byta)";
+}
+for (const k of document.querySelectorAll(".styrknapp")) k.addEventListener("click", () => {
+  styrsatt = styrsatt === "wasd" ? "pilar" : "wasd";
+  bindningar = STYRSATT[styrsatt];
+  for (const t in tangenter) tangenter[t] = false;
+  try { localStorage.setItem("badminton3d-styrning", styrsatt); } catch (fel) {}
+  visaStyrning();
+});
+visaStyrning();
 
 addEventListener("keydown", (e) => {
   if (menyOppen) return;               // i menyn ska tangenterna fungera som vanligt
@@ -426,8 +456,8 @@ addEventListener("keydown", (e) => {
   if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(tangent)) e.preventDefault();
   if (!tangenter[tangent]) {
     if (tangent === " ") laddaSlag();
-    if (tangent === "s") smasha();
-    if (tangent === "w") hoppa(du);
+    if (tangent === bindningar.smash) smasha();
+    if (tangent === bindningar.hoppa) hoppa(du);
     if (tangent === "m") bytLjud();
     if (tangent === "g") bytVy();
     if (tangent === "Enter" && lage === "slut") begarNyMatch();
@@ -760,7 +790,7 @@ function sla(p, typ) {
     if (p === du) smash = { vx: 0, vy: -0.05 * fart, vz: fart };   // för låg boll: rakt i nätet
     else typ = p.slagTyp = "slag";                                 // datorn väljer ett vanligt slag
   }
-  ljud(typ === "smash" ? "smash" : "slag");
+  slagLjud(typ, hoppade, Math.abs(p.malZ));
   traffRing = { x: boll.x, y: boll.y, z: boll.z, tid: 0.25, stor: typ === "smash" };
   if (typ === "smash") {
     skakning = hoppade ? 0.3 : 0.2;
@@ -915,13 +945,13 @@ function bollLandade() {
   meddelande = (meddelande + " Poäng till " + (vinnare === du ? "dig!" : (kompis ? datorn.namn : "datorn") + "!")).trim();
   servare = vinnare;
   hurra = vinnare === du ? 1.4 : 0;
-  ljud(vinnare === du ? "jubel" : "suck");
 
   const a = poang.du, b = poang.datorn;
   lage = "paus";
   pausTid = 1.5;
   const hogst = Math.max(a, b);
   if ((hogst >= INST.vinstPoang && Math.abs(a - b) >= 2) || hogst >= INST.maxPoang) setetArSlut(vinnare);
+  ljud(vinnare !== du ? "suck" : lage === "slut" ? "storJubel" : setSlut ? "setJubel" : "jubel");
   repris.bollenLandade(vinnare);
 }
 
@@ -1055,6 +1085,8 @@ function uppdatera(dt) {
   skakning = Math.max(0, skakning - dt);
   hurra = Math.max(0, hurra - dt);
 
+  hejaFram(dt);
+
   if (kompis) kompis.styr(dt); else datornTanker(dt);
   for (const p of [du, datorn]) if (p.slagTimer > 0) p.slagTimer -= dt;
 
@@ -1075,6 +1107,17 @@ function uppdatera(dt) {
     pausTid -= dt;
     if (pausTid <= 0) startaServe();
   }
+}
+
+// När bollduellen är längre än 10 slag hejar publiken i takt, högre och snabbare ju längre den blir
+const HEJA_EFTER = 10;
+let hejaTid = 0, hejaTakt = 0;
+function hejaFram(dt) {
+  if (lage !== "spel" || duellSlag <= HEJA_EFTER) { hejaTid = hejaTakt = 0; return; }
+  if ((hejaTid -= dt) > 0) return;
+  const iver = Math.min(1, (duellSlag - HEJA_EFTER) / 15);
+  hejaTid = 0.5 - 0.14 * iver;
+  ljud("heja", hejaTakt++, 0.7 + 0.7 * iver);
 }
 
 function bollTillDig() {
@@ -1602,6 +1645,8 @@ function ritaTecknat() {
 // =====================================================================
 let ljudet = null;         // startar först när man trycker på något, annars säger webbläsaren nej
 let brus = null;
+let taktklapp = null;
+let klappar = null;        // en applåd som spelas om och om igen under jublet
 let ljudPa = true;
 try { ljudPa = localStorage.getItem("badminton3d-ljud") !== "av"; } catch (fel) {}
 
@@ -1613,16 +1658,34 @@ function vackLjudet() {
     brus = ljudet.createBuffer(1, ljudet.sampleRate * 2, ljudet.sampleRate);
     const d = brus.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    // applåden: hundratals korta klapp på slumpade platser
+    const takt = ljudet.sampleRate, klapp = Math.round(takt * 0.02);
+    klappar = ljudet.createBuffer(1, takt * 2, takt);
+    const k = klappar.getChannelData(0);
+    for (let n = 0; n < 260; n++) {
+      const start = Math.floor(Math.random() * (k.length - klapp)), styrka = 0.15 + Math.random() * 0.35;
+      for (let i = 0; i < klapp; i++) k[start + i] += (Math.random() * 2 - 1) * styrka * Math.exp(-i / (takt * 0.004));
+    }
+    // ett gemensamt klapp när publiken hejar i takt: många händer nästan samtidigt
+    taktklapp = ljudet.createBuffer(1, Math.round(takt * 0.12), takt);
+    const g = taktklapp.getChannelData(0);
+    for (let n = 0; n < 45; n++) {
+      const start = Math.floor((Math.random() + Math.random()) * takt * 0.03);
+      for (let i = 0; i < klapp; i++) g[start + i] += (Math.random() * 2 - 1) * 0.16 * Math.exp(-i / (takt * 0.004));
+    }
+    for (const typ in RACKET) RACKET[typ].ljud = [1, 2, 3].map(() => strangljud(RACKET[typ]));
   }
   if (ljudet.state !== "running") ljudet.resume().catch(() => {});
 }
 for (const h of ["pointerdown", "pointerup", "touchend", "keydown"]) addEventListener(h, vackLjudet, true);
 
 // Volymen går upp på "in" sekunder och tonar sedan bort till slutet
-function volym(styrka, langd, upp = 0.002) {
+// (med "hall" stannar volymen kvar så många sekunder innan den tonar bort)
+function volym(styrka, langd, upp = 0.002, hall = 0) {
   const v = ljudet.createGain(), nu = ljudet.currentTime;
   v.gain.setValueAtTime(0.0001, nu);
   v.gain.exponentialRampToValueAtTime(styrka, nu + upp);
+  if (hall) v.gain.setValueAtTime(styrka, nu + upp + hall);
   v.gain.exponentialRampToValueAtTime(0.0001, nu + langd);
   v.connect(ljudet.destination);
   return v;
@@ -1635,25 +1698,123 @@ function ton(fran, till, styrka, langd) {
   o.connect(volym(styrka, langd));
   o.start(nu); o.stop(nu + langd);
 }
-function sus(typ, frekvens, styrka, langd, upp) {
+function sus(typ, frekvens, styrka, langd, upp, hall) {
   const b = ljudet.createBufferSource(), f = ljudet.createBiquadFilter(), nu = ljudet.currentTime;
   b.buffer = brus;
   f.type = typ; f.frequency.value = frekvens; f.Q.value = 0.8;
-  b.connect(f); f.connect(volym(styrka, langd, upp));
+  b.connect(f); f.connect(volym(styrka, langd, upp, hall));
+  b.loop = true;                       // bruset är två sekunder, men jublet kan vara längre
   b.start(nu, Math.random() * 0.4); b.stop(nu + langd);
 }
 
+// Racketen träffar bollen. En hårt strängad racket har ingen ren ton (då låter det som pingis).
+// I stället svänger hela strängbädden på en gång: många ljusa toner i oordning som dör ut direkt, plus en vass smäll.
+// styrka = hur högt, lagst/hogst = strängarnas toner i Hz, small = hur vass smällen är,
+// klang = hur många sekunder det klingar, duns = kraften från ramen och armen
+const RACKET = {
+  stopp:     { styrka: 0.12, lagst: 1100, hogst: 4200, small: 0.25, klang: 0.007, duns: 0 },
+  slag:      { styrka: 0.42, lagst: 1300, hogst: 6500, small: 0.8,  klang: 0.010, duns: 0.1 },
+  smash:     { styrka: 0.85, lagst: 1200, hogst: 8500, small: 1.5,  klang: 0.014, duns: 0.35 },
+  hoppsmash: { styrka: 0.98, lagst: 1050, hogst: 8500, small: 1.7,  klang: 0.017, duns: 0.5 },
+};
+function strangljud(r) {
+  const takt = ljudet.sampleRate, b = ljudet.createBuffer(1, Math.round(takt * 0.1), takt), d = b.getChannelData(0);
+  for (let n = 0; n < 24; n++) {                               // strängarna
+    const hz = r.lagst * Math.pow(r.hogst / r.lagst, (n + Math.random()) / 24);
+    const niva = (0.5 + Math.random() * 0.5) / 7, fas = Math.random() * 6.28, dor = r.klang * Math.sqrt(r.lagst / hz) * takt;
+    for (let i = 0; i < d.length; i++) d[i] += Math.sin(fas + 6.2832 * hz * i / takt) * niva * Math.exp(-i / dor);
+  }
+  let forra = 0;
+  for (let i = 0; i < d.length; i++) {                         // smällen: ljust brus som är borta på ett ögonblick
+    const x = Math.random() * 2 - 1;
+    d[i] += (x - forra) * 0.5 * r.small * Math.exp(-i / (takt * 0.0022)) + x * 0.25 * r.small * Math.exp(-i / (takt * 0.007));
+    forra = x;
+  }
+  let topp = 0;
+  for (const x of d) topp = Math.max(topp, Math.abs(x));
+  for (let i = 0; i < d.length; i++) d[i] /= topp;
+  return b;
+}
+function racket(typ) {
+  const r = RACKET[typ], nu = ljudet.currentTime, k = ljudet.createBufferSource(), ut = ljudet.createGain();
+  k.buffer = r.ljud[Math.floor(Math.random() * r.ljud.length)];
+  k.playbackRate.value = 0.96 + Math.random() * 0.08;          // inget slag låter exakt likadant
+  ut.gain.value = r.styrka;
+  k.connect(ut); ut.connect(ljudet.destination);
+  for (const [tid, niva] of [[0.05, 0.14], [0.11, 0.07]]) {    // ekot i hallen
+    const eko = ljudet.createDelay(0.2), svag = ljudet.createGain(), dov = ljudet.createBiquadFilter();
+    eko.delayTime.value = tid; svag.gain.value = niva; dov.type = "lowpass"; dov.frequency.value = 2500;
+    ut.connect(eko); eko.connect(dov); dov.connect(svag); svag.connect(ljudet.destination);
+  }
+  k.start(nu);
+  if (r.duns) sus("lowpass", 260, r.duns, 0.07);
+}
+
+// En röst i publiken som ropar
+function rost(start, langd, hojd, niva) {
+  const o = ljudet.createOscillator(), mun = ljudet.createBiquadFilter(), v = ljudet.createGain(), slut = start + langd;
+  o.type = "sawtooth";
+  o.frequency.setValueAtTime(hojd, start);
+  o.frequency.linearRampToValueAtTime(hojd * 1.35, start + langd * 0.25);
+  o.frequency.linearRampToValueAtTime(hojd * 0.95, slut);
+  mun.type = "bandpass"; mun.frequency.value = 700 + Math.random() * 600; mun.Q.value = 2.5;
+  v.gain.setValueAtTime(0.0001, start);
+  v.gain.exponentialRampToValueAtTime(niva, start + langd * 0.15);
+  v.gain.exponentialRampToValueAtTime(0.0001, slut);
+  o.connect(mun); mun.connect(v); v.connect(ljudet.destination);
+  o.start(start); o.stop(slut);
+}
+
+// Publiken hejar i takt under en lång bollduell: klapp, klapp, klapp, HEJ!
+function publikHejar(takt, styrka) {
+  const nu = ljudet.currentTime, k = ljudet.createBufferSource(), f = ljudet.createBiquadFilter(), v = ljudet.createGain();
+  k.buffer = taktklapp;
+  f.type = "bandpass"; f.frequency.value = 1300; f.Q.value = 0.5;
+  v.gain.value = styrka;
+  k.connect(f); f.connect(v); v.connect(ljudet.destination);
+  k.start(nu);
+  if (takt % 4 === 3) for (let i = 0; i < 9; i++) rost(nu + Math.random() * 0.05, 0.32, 170 + Math.random() * 260, styrka * 0.16);
+}
+
+// Publiken: sorl, applåder och röster som ropar
+function publikJubel(styrka, langd, roster) {
+  const nu = ljudet.currentTime;
+  sus("bandpass", 950, styrka * 0.5, langd, 0.25, langd * 0.45);
+  const k = ljudet.createBufferSource(), f = ljudet.createBiquadFilter();
+  k.buffer = klappar; k.loop = true;
+  f.type = "bandpass"; f.frequency.value = 1500; f.Q.value = 0.5;
+  k.connect(f); f.connect(volym(styrka * 1.3, langd, 0.3, langd * 0.45));
+  k.start(nu, Math.random()); k.stop(nu + langd);
+  for (let i = 0; i < roster; i++) {
+    const start = Math.random() * langd * 0.45;
+    rost(nu + start, Math.min(langd - start, 0.6 + Math.random() * 0.9), 190 + Math.random() * 330, styrka * 0.14);
+  }
+}
+
 const LJUD = {
-  slag:  () => { ton(620, 260, 0.4, 0.07); sus("bandpass", 1800, 0.35, 0.05); },               // pock
-  smash: () => { ton(420, 90, 0.7, 0.16); sus("highpass", 1500, 0.6, 0.1); sus("bandpass", 700, 0.3, 0.3); },
+  stopp:     () => racket("stopp"),
+  slag:      () => racket("slag"),
+  smash:     () => racket("smash"),
+  hoppsmash: () => racket("hoppsmash"),
+  heja:      (takt, styrka) => publikHejar(takt, styrka),
   nat:   () => { sus("lowpass", 500, 0.4, 0.16); },
   golv:  () => { ton(190, 90, 0.3, 0.07); },
   kast:  () => { ton(110, 50, 0.6, 0.2); sus("bandpass", 2600, 0.12, 0.3, 0.08); },
-  jubel: () => { sus("bandpass", 1100, 0.45, 1.6, 0.25); sus("bandpass", 2300, 0.2, 1.3, 0.35); },
+  jubel:     () => publikJubel(0.5, 1.6, 6),                   // en poäng
+  setJubel:  () => publikJubel(0.75, 3, 12),                 // ett set
+  storJubel: () => publikJubel(1, 5, 22),                    // hela matchen
   suck:  () => { sus("lowpass", 420, 0.22, 0.9, 0.2); },
 };
-function ljud(namn) {
-  if (ljudPa && ljudet && ljudet.state === "running") LJUD[namn]();
+function ljud(namn, ...mer) {
+  if (ljudPa && ljudet && ljudet.state === "running") LJUD[namn](...mer);
+}
+
+// Vilket ljud ska slaget ha? langd = hur långt från nätet bollen är på väg, i meter.
+// Ljudet får inte avslöja om bollen går ut, så alla långa slag låter likadant.
+let senasteSlagLjud = "slag";
+function slagLjud(typ, hopp, langd) {
+  senasteSlagLjud = typ === "smash" ? (hopp ? "hoppsmash" : "smash") : typ === "slag" && langd < 3 ? "stopp" : "slag";
+  ljud(senasteSlagLjud);
 }
 
 const kLjud = document.getElementById("ljud");
@@ -1662,6 +1823,7 @@ function bytLjud() {
   ljudPa = !ljudPa;
   try { localStorage.setItem("badminton3d-ljud", ljudPa ? "pa" : "av"); } catch (fel) {}
   visaLjud();
+  if (!ljudPa && ljudet) ljudet.suspend().catch(() => {});   // tysta även ett jubel som pågår
   vackLjudet();
 }
 kLjud.addEventListener("click", () => { kLjud.blur(); bytLjud(); });

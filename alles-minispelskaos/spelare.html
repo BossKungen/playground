@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<title>Alles Minispelskaos – handkontroll</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+  body {
+    background: #0b2e3f; color: #fff; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    font-family: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .doljd { display: none !important; }
+  button { font: inherit; color: inherit; touch-action: none; }
+
+  /* ---------- gå med ---------- */
+  #gamed { position: fixed; inset: 0; overflow: auto; touch-action: pan-y; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 14px; padding: 24px; text-align: center; }
+  h1 { margin: 0 0 10px; font-size: clamp(34px, 11vw, 60px); line-height: 1; font-weight: 900; color: #ffc12e; text-shadow: 0 0.07em 0 #e8432e; }
+  label { font-weight: 700; width: min(84vw, 320px); text-align: left; }
+  input { display: block; width: 100%; margin-top: 6px; font: inherit; font-weight: 800; font-size: 26px; text-align: center; padding: 12px; border-radius: 16px; border: 3px solid #3c7189; background: #fff; color: #0b2e3f; -webkit-user-select: text; user-select: text; }
+  input:focus { outline: none; border-color: #ffc12e; }
+  .stor { font-weight: 900; font-size: 26px; color: #0b2e3f; background: #ffc12e; border: none; border-radius: 18px; padding: 14px 40px; margin-top: 8px; box-shadow: 0 6px 0 #b37a00; }
+  .stor:disabled { background: #3c7189; color: #bfe3ee; box-shadow: 0 6px 0 #285468; }
+  #besked { min-height: 3em; max-width: 340px; font-size: 16px; line-height: 1.4; color: #dff3f9; }
+
+  /* ---------- handkontrollen ---------- */
+  #kontroll { position: fixed; inset: 0; display: flex; flex-direction: column; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  #topp { flex: none; height: 56px; display: flex; align-items: center; gap: 8px; padding: 0 14px; font-weight: 800; font-size: 20px; background: rgba(0,0,0,.25); }
+  #topp img { height: 48px; }
+  #topp #poang { margin-left: auto; font-size: 28px; font-weight: 900; }
+  .vy { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 16px; text-align: center; }
+  .vy h2 { margin: 0; font-size: clamp(30px, 9vmin, 60px); line-height: 1.1; font-weight: 900; text-wrap: balance; }
+  .vy p { margin: 0; font-size: clamp(18px, 5vmin, 26px); line-height: 1.35; font-weight: 700; max-width: 22em; text-wrap: balance; }
+  .ikon { font-size: 26vmin; line-height: 1.1; }
+  .figur { width: min(46vmin, 220px); }
+
+  .rundknapp { width: min(74vmin, 52vh, 380px); aspect-ratio: 1; border-radius: 50%; border: none; font-weight: 900; font-size: 13vmin; color: #fff; background: #ff4d5e; box-shadow: 0 14px 0 #a81f2f; }
+  .rundknapp.nere { transform: translateY(10px); box-shadow: 0 4px 0 #a81f2f; }
+  .rundknapp:disabled { background: #3c7189; box-shadow: 0 14px 0 #285468; color: #bfe3ee; }
+
+  /* log dodge */
+  #stockKnappar { flex: 1; width: 100%; min-height: 0; display: grid; grid-template-rows: 1fr 1fr; gap: 14px; }
+  #stockKnappar button { border: none; border-radius: 30px; font-weight: 900; font-size: 12vmin; color: #fff; }
+  #hoppa { background: #2fa85a; box-shadow: 0 10px 0 #1b6e39; } #ducka { background: #e0572c; box-shadow: 0 10px 0 #96330f; }
+  #stockKnappar button.nere { transform: translateY(6px); filter: brightness(1.2); }
+  @media (orientation: landscape) { #stockKnappar { grid-template-rows: none; grid-template-columns: 1fr 1fr; } }
+
+  /* tyst som en mus */
+  #smyg { background: #8a63c9; box-shadow: 0 14px 0 #553a85; } #smyg.nere { box-shadow: 0 4px 0 #553a85; background: #2fa85a; }
+
+  /* drag race */
+  #varv { position: relative; width: min(100%, 560px); height: 64px; border-radius: 18px; background: #16181f; overflow: hidden; flex: none; }
+  #varv i { position: absolute; top: 0; bottom: 0; }
+  #varvOrange { background: #e0672c; } #varvGult { background: #ffd23f; } #varvGront { background: #16b84e; } 
+  #blixt { position: absolute; inset: 0; opacity: 0; pointer-events: none; display: flex; align-items: center; justify-content: center; font-size: 13vmin; font-weight: 900; color: #fff; text-shadow: 0 3px 0 rgba(0,0,0,.4); z-index: 3; }
+  #blixt.pa { animation: blixt 0.7s ease-out; }
+  @keyframes blixt { 0%, 35% { opacity: 0.95; } 100% { opacity: 0; } }
+  #nal { width: 8px; margin-left: -4px; background: #fff; box-shadow: 0 0 0 3px #000; left: 0; }
+  #vaxla.rundknapp { width: min(62vmin, 44vh, 340px); font-size: 10vmin; }
+  #dragText { min-height: 1.4em; }
+
+  /* spaken: penguin sumo och hot potato */
+  #spakYta { position: absolute; inset: 0; }
+  #spakYta p { position: absolute; left: 0; right: 0; top: 18px; margin: 0 auto; pointer-events: none; }
+  #spak { position: absolute; width: 210px; height: 210px; margin: -105px 0 0 -105px; border-radius: 50%; border: 4px solid rgba(255,255,255,.6); background: rgba(255,255,255,.12); pointer-events: none; }
+  #knopp { position: absolute; left: 50%; top: 50%; width: 84px; height: 84px; margin: -42px 0 0 -42px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; font-size: 46px; }
+
+  .tal { font-size: 24vmin; line-height: 1; font-weight: 900; color: #ffc12e; }
+  #tappad { position: fixed; inset: 0; z-index: 9; background: rgba(20, 10, 45, .93); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 28px; text-align: center; font-size: 19px; line-height: 1.4; }
+  #tappad b { font-size: 28px; }
+</style>
+</head>
+<body>
+
+<form id="gamed">
+  <h1>Alles Minispels&shy;kaos</h1>
+  <label>Koden på den stora skärmen<input id="kod" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="12345" autocomplete="off"></label>
+  <label>Ditt namn<input id="namn" maxlength="12" autocomplete="off" autocapitalize="words" enterkeyhint="go"></label>
+  <button class="stor" id="gaMed">Gå med</button>
+  <div id="besked" role="status"></div>
+</form>
+
+<div id="kontroll" class="doljd">
+  <div id="topp"><img id="minFigur" alt=""><span id="mittNamn"></span><span id="poang"></span></div>
+
+  <div class="vy" data-s="text"><div class="ikon" id="tIkon"></div><img class="figur" id="tFigur" alt=""><h2 id="tRubrik"></h2><p id="tText"></p></div>
+  <div class="vy" data-s="stock"><div id="stockKnappar"><button id="hoppa">⬆ HOPPA</button><button id="ducka">⬇ DUCKA</button></div></div>
+  <div class="vy" data-s="mus"><p id="musText"></p><button class="rundknapp" id="smyg">SMYG</button></div>
+  <div class="vy" data-s="drag"><h2 id="dragVaxel"></h2><div id="varv"><i id="varvOrange"></i><i id="varvGult"></i><i id="varvGront"></i><i id="nal"></i></div><button class="rundknapp" id="vaxla">VÄXLA</button><p id="dragText"></p><div id="blixt"></div></div>
+  <div class="vy" data-s="spak"><div id="spakYta"><p id="spakText"></p><div id="spak"><div id="knopp"></div></div></div><div class="tidrad" id="siktRad" style="position:absolute;left:0;right:0;top:0;border-radius:0"><i id="siktTid"></i></div></div>
+  <div class="vy" data-s="tavla"><p id="rSpel"></p><div class="tal" id="rPlats"></div><p id="rText"></p><h2 id="rPoang"></h2><p id="rTotal"></p></div>
+</div>
+
+<div id="tappad" class="doljd"><b>Tappade kontakten</b><span>Försöker hitta den stora skärmen igen. Du har kvar dina poäng.</span></div>
+
+<script src="lib/peerjs.min.js"></script>
+<script src="installningar.js?v=1"></script>
+<script src="natverk.js?v=1"></script>
+<script src="kontroll.js?v=1"></script>
+</body>
+</html>

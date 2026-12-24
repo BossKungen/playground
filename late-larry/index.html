@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="../manifest.json">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Playground">
+<title>Late Larry</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1740; color: #fff; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  body { touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .rund {
+    position: fixed; z-index: 5; top: calc(10px + env(safe-area-inset-top)); width: 44px; height: 44px; border-radius: 50%; border: none; padding: 0;
+    background: rgba(0, 0, 0, 0.45); color: #fff; font-size: 20px; line-height: 44px; text-align: center; text-decoration: none; cursor: pointer;
+  }
+  .tillbaka { left: calc(10px + env(safe-area-inset-left)); }
+  #paus { right: calc(10px + env(safe-area-inset-right)); }
+  #ljud { right: calc(62px + env(safe-area-inset-right)); }
+  #skylt {
+    position: fixed; inset: 0; z-index: 4; display: flex; overflow: auto; padding: 64px 16px 16px; box-sizing: border-box; background: rgba(15, 11, 40, 0.6);
+  }
+  #skylt.dold { display: none; }
+  #ruta { margin: auto; width: min(460px, 100%); box-sizing: border-box; padding: 24px; border-radius: 20px; background: #2a2359; text-align: center; box-shadow: 0 14px 50px rgba(0, 0, 0, 0.5); }
+  #ruta h1 { margin: 0 0 10px; font-size: 34px; color: #ffd257; }
+  #ruta p { margin: 8px 0; font-size: 17px; line-height: 1.45; }
+  #ruta .liten { font-size: 15px; color: #c3bbf0; }
+  #start { margin-top: 14px; width: 100%; min-height: 58px; border: none; border-radius: 14px; background: #ffd257; color: #2a2359; font: bold 21px system-ui, sans-serif; cursor: pointer; }
+  @media (max-height: 480px) { #skylt { padding-top: 12px; } #ruta { padding: 14px 20px; } #ruta h1 { font-size: 26px; } #ruta p { margin: 4px 0; font-size: 15px; } #start { min-height: 48px; margin-top: 8px; } }
+</style>
+</head>
+<body>
+<canvas id="spel"></canvas>
+<a class="rund tillbaka" href="../index.html" title="Alla spel">←</a>
+<button class="rund" id="ljud" title="Ljud av eller på (M)">🔊</button>
+<button class="rund" id="paus" title="Paus (Esc)">⏸</button>
+<div id="skylt"><div id="ruta">
+  <h1 id="rubrik">Late Larry</h1>
+  <div id="text"></div>
+  <button id="start">Spring!</button>
+</div></div>
+
+<script src="instrument/trumma.js?v=1"></script>
+<script>
+// =====================================================================
+//  INSTÄLLNINGAR – ändra här för att göra spelet lättare eller svårare
+// =====================================================================
+const INST = {
+  perfekt: 0.065,        // så många sekunder fel får man trycka för PERFEKT
+  nastan: 0.13,          // … och för NÄSTAN
+  senFranStart: 12,      // Larry är så här många sekunder sen när han börjar
+  vinnPerfekt: 20,       // sekunder han tar igen om ALLA slag är perfekta
+  vinnNastan: 8,         // … om alla är nästan
+  tappaMiss: 16,         // … och tappar om alla är missar
+  synligt: 2.1,          // så många sekunder i förväg syns sakerna
+  orkester: { perfekt: 7, nastan: 2, miss: -15 },   // hur orkestermätaren (0–100) ändras
+  lager: [20, 50, 80],   // vid de här värdena kommer bas, stråkar och trumpet in
+};
+const instrument = INSTRUMENT.trumma;
+const REKORD = "latelarry-trumma";
+const ATTONDEL = 60 / instrument.bpm / 2;
+const STEG = instrument.slag.length * 8;
+const SLUT = STEG * ATTONDEL;              // när konserten börjar, i sekunder
+
+const canvas = document.getElementById("spel"), ctx = canvas.getContext("2d");
+const $ = (id) => document.getElementById(id);
+const LUGNT = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// =====================================================================
+//  LJUD – allt görs med kod. Musikens klocka styr hela spelet.
+// =====================================================================
+let ljudet = null, ut = null, brusBit = null, ljudPa = true;
+try { ljudPa = localStorage.getItem("latelarry-ljud") !== "av"; } catch (fel) {}
+
+function vackLjudet() {
+  if (!ljudet) {
+    ljudet = new (window.AudioContext || window.webkitAudioContext)();
+    const tak = ljudet.createDynamicsCompressor();       // så att det aldrig sprakar
+    tak.threshold.value = -10; tak.connect(ljudet.destination);
+    ut = ljudet.createGain(); ut.gain.value = ljudPa ? 0.7 : 0; ut.connect(tak);
+    brusBit = ljudet.createBuffer(1, ljudet.sampleRate, ljudet.sampleRate);
+    const d = brusBit.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  return ljudet.resume();
+}
+const NOTER = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const hz = (not) => 440 * Math.pow(2, (NOTER[not[0]] + (Number(not[1]) - 4) * 12 - 9) / 12);
+const ACKORD = { C: ["C4", "E4", "G4"], G: ["B3", "D4", "G4"], Am: ["A3", "C4", "E4"], F: ["A3", "C4", "F4"] };
+const GRUND = { C: "C2", G: "G2", Am: "A2", F: "F2" };
+
+// Alla ljud kan få en starttid (nar), så att musiken hamnar exakt på takten
+const lada = {
+  kuvert(styrka, langd, nar, upp) {
+    const v = ljudet.createGain();
+    v.gain.setValueAtTime(0.0001, nar);
+    v.gain.exponentialRampToValueAtTime(styrka, nar + upp);
+    v.gain.exponentialRampToValueAtTime(0.0001, nar + langd);
+    v.connect(ut);
+    return v;
+  },
+  ton(form, fran, till, styrka, langd, nar = ljudet.currentTime, upp = 0.004, dov = 0) {
+    const o = ljudet.createOscillator();
+    o.type = form;
+    o.frequency.setValueAtTime(fran, nar);
+    if (till !== fran) o.frequency.exponentialRampToValueAtTime(till, nar + langd);
+    const v = lada.kuvert(styrka, langd, nar, upp);
+    if (dov) {
+      const f = ljudet.createBiquadFilter();
+      f.type = "lowpass"; f.frequency.value = dov;
+      o.connect(f); f.connect(v);
+    } else o.connect(v);
+    o.start(nar); o.stop(nar + langd);
+  },
+  brus(filter, frekvens, styrka, langd, nar = ljudet.currentTime) {
+    const b = ljudet.createBufferSource(), f = ljudet.createBiquadFilter();
+    b.buffer = brusBit;
+    f.type = filter; f.frequency.value = frekvens;
+    b.connect(f); f.connect(lada.kuvert(styrka, langd, nar, 0.002));
+    b.start(nar, Math.random() * 0.5); b.stop(nar + langd);
+  },
+};
+
+// Spelar en åttondel av musiken. Ju bättre det går, desto fler i orkestern är med.
+const melodi = instrument.melodi.map((rad) => rad.trim().split(/\s+/));
+function spelaSteg(steg, nar) {
+  if (steg < 0) {                                         // inräkning: fyra klick
+    if (steg % 2 === 0) lada.ton("square", steg === -8 ? 1320 : 990, 900, 0.16, 0.05, nar);
+    return;
+  }
+  const i = steg % 8, takt = Math.floor(steg / 8), ackord = instrument.ackord[takt % instrument.ackord.length];
+  if (takt >= instrument.slag.length - 1 && i > 0) return;    // sista takten är bara ett slutackord
+  const sist = takt === instrument.slag.length - 1, antal = INST.lager.filter((g) => spel.orkester >= g).length;
+  if (i % 4 === 0) lada.ton("sine", 130, 45, 0.7, 0.16, nar);
+  lada.brus("highpass", 7000, i % 2 ? 0.05 : 0.1, 0.04, nar);
+  if (antal > 0 && i % 2 === 0) {
+    const g = hz(GRUND[ackord]) * (i === 4 ? 1.5 : i === 6 ? 2 : 1);
+    lada.ton("triangle", g, g, 0.5, ATTONDEL * 1.8, nar);
+  }
+  if (antal > 1 && i === 0) for (const n of ACKORD[ackord])
+    for (const ur of [0.996, 1.004]) lada.ton("sawtooth", hz(n) * ur, hz(n) * ur, 0.055, ATTONDEL * (sist ? 12 : 8.4), nar, 0.12, 1500);
+  const not = melodi[takt % melodi.length][i];
+  if (antal > 2 && not && not !== "-") lada.ton("sawtooth", hz(not), hz(not), 0.13, ATTONDEL * (sist ? 6 : 1.7), nar, 0.02, 2600);
+}
+
+// =====================================================================
+//  SPELETS LÄGE
+// =====================================================================
+const SAKER = ["soptunna", "duva", "kon", "kartong", "blomma"];
+const SMS = [[5, "Dirigenten: Var är du??"], [13, "Dirigenten: Publiken sitter ner nu."], [21, "Dirigenten: LARRY!!!"], [25, "Mamma: Glöm inte vantarna ❤️"]];
+let lage = "meny";                 // meny, spel, paus, slut
+let spel = nyttSpel();
+
+function nyttSpel() {
+  const noter = [];
+  instrument.slag.forEach((rad, takt) => [...rad].forEach((t, i) => {
+    if (t === "x") noter.push({ tid: (takt * 8 + i) * ATTONDEL, sak: SAKER[(takt * 3 + i + (takt >> 1)) % SAKER.length], svar: null, da: 0 });
+  }));
+  return { noter, sen: INST.senFranStart, orkester: 0, poang: 0, svit: 0, bast: 0, perfekt: 0, nastan: 0, miss: 0,
+           rop: null, slog: -9, snubbel: -9, gnistor: [], nasta: -8 };
+}
+
+// Musiken börjar vid tiden 0. Ljudklockan går ryckigt i vissa webbläsare, så den jämnas ut.
+let nollan = 0, bas = 0;
+function tidNu() {
+  if (!ljudet) return -9;
+  const fordrojning = ljudet.outputLatency || ljudet.baseLatency || 0;   // tiden tills ljudet når öronen
+  const exakt = ljudet.currentTime - nollan - fordrojning, p = performance.now() / 1000;
+  const fel = p - bas - exakt;
+  bas += Math.abs(fel) > 0.05 ? fel : fel * 0.05;
+  return p - bas;
+}
+
+async function borja() {
+  await vackLjudet();
+  spel = nyttSpel();
+  nollan = ljudet.currentTime + 8 * ATTONDEL + 0.25;
+  lage = "spel";
+  $("skylt").classList.add("dold");
+  $("start").blur();
+}
+function pausa() {
+  if (lage !== "spel") return;
+  lage = "paus";
+  ljudet.suspend();
+  visaSkylt("Paus", "<p>Dirigenten väntar. Inte så tålmodigt.</p>", "Fortsätt");
+}
+async function fortsatt() {
+  await ljudet.resume();
+  lage = "spel";
+  $("skylt").classList.add("dold");
+  $("start").blur();
+}
+
+// ---------- ett tryck ----------
+function tryck() {
+  if (lage !== "spel") return;
+  const t = tidNu();
+  if (t < -INST.nastan || t > SLUT) return;
+  spel.slog = t;
+  let bast = null;
+  for (const n of spel.noter) {
+    if (n.svar || Math.abs(n.tid - t) > INST.nastan) continue;
+    if (!bast || Math.abs(n.tid - t) < Math.abs(bast.tid - t)) bast = n;
+  }
+  if (!bast) {                                    // slag i luften: man kan inte bara hamra på
+    lada.brus("bandpass", 900, 0.12, 0.08);
+    spel.svit = 0;
+    spel.sen += INST.tappaMiss / spel.noter.length / 2;
+    ropa("Luften!", "#b9b3dd", t);
+    return;
+  }
+  const perfekt = Math.abs(bast.tid - t) <= INST.perfekt;
+  svara(bast, perfekt ? "perfekt" : "nastan", t);
+  instrument.traff(lada, perfekt);
+}
+function svara(not, svar, t) {
+  not.svar = svar; not.da = t;
+  spel[svar]++;
+  const n = spel.noter.length;
+  spel.sen -= (svar === "perfekt" ? INST.vinnPerfekt : svar === "nastan" ? INST.vinnNastan : -INST.tappaMiss) / n;
+  spel.orkester = Math.max(0, Math.min(100, spel.orkester + INST.orkester[svar]));
+  if (svar === "miss") {
+    spel.svit = 0; spel.snubbel = t;
+    lada.ton("triangle", 150, 60, 0.35, 0.16);
+    ropa("Miss!", "#ff7b7b", t);
+    return;
+  }
+  spel.svit++;
+  spel.bast = Math.max(spel.bast, spel.svit);
+  spel.poang += (svar === "perfekt" ? 100 : 50) + Math.min(10, Math.floor(spel.svit / 5)) * 10;
+  ropa(svar === "perfekt" ? "PERFEKT!" : "Nästan", svar === "perfekt" ? "#ffd257" : "#8fe3ff", t);
+  if (svar === "perfekt") for (let i = 0; i < 8; i++) spel.gnistor.push({ start: t, v: Math.random() * 6.28, f: 90 + Math.random() * 130 });
+}
+function ropa(text, farg, t) { spel.rop = { text, farg, start: t }; }
+
+// ---------- varje bild ----------
+function uppdatera() {
+  if (lage !== "spel") return;
+  const t = tidNu();
+  while (spel.nasta < STEG && nollan + spel.nasta * ATTONDEL < ljudet.currentTime + 0.15) {
+    const nar = nollan + spel.nasta * ATTONDEL;
+    if (nar > ljudet.currentTime - 0.05) spelaSteg(spel.nasta, Math.max(nar, ljudet.currentTime));
+    spel.nasta++;
+  }
+  for (const n of spel.noter) if (!n.svar && t > n.tid + INST.nastan) svara(n, "miss", t);
+  spel.gnistor = spel.gnistor.filter((g) => t - g.start < 0.5);
+  if (t > SLUT + 0.6) avsluta();
+}
+setInterval(uppdatera, 30);                       // går även om bilden hackar, så att musiken håller takten
+
+function avsluta() {
+  lage = "slut";
+  const n = spel.noter.length, andel = (spel.perfekt + spel.nastan * 0.5) / n, iTid = spel.sen <= 0;
+  let rekord = 0;
+  try { rekord = Number(localStorage.getItem(REKORD)) || 0; } catch (fel) {}
+  const nytt = spel.poang > rekord;
+  if (nytt) try { localStorage.setItem(REKORD, spel.poang); } catch (fel) {}
+  const betyg = iTid ? (andel >= 0.92 ? ["👏 Stående ovationer!", "Larry gled in som en stjärna."] : andel >= 0.8 ? ["🎶 Publiken applåderar!", "Larry hann till och med knyta flugan."] : ["😅 Precis i tid!", "Larry kröp in bakom cellisterna."])
+                     : (andel >= 0.4 ? ["🚪 Dörren är stängd!", "Så nära. Larry får lyssna från gatan."] : ["😡 Utslängd av dirigenten!", "Larry hann lagom till städningen."]);
+  if (iTid) for (let i = 0; i < 40; i++) lada.brus("bandpass", 1500, 0.05 + Math.random() * 0.12, 0.03, ljudet.currentTime + Math.random() * 2);
+  else lada.ton("sawtooth", 220, 90, 0.2, 0.9, undefined, 0.05, 900);
+  visaSkylt(betyg[0], `<p>${betyg[1]}</p><p><b>${senText()}</b></p>
+    <p>Perfekt: <b>${spel.perfekt}</b> &nbsp; Nästan: <b>${spel.nastan}</b> &nbsp; Miss: <b>${spel.miss}</b><br>Längsta svit: <b>${spel.bast}</b></p>
+    <p>${spel.poang} poäng${nytt ? " – <b>nytt rekord!</b>" : " &nbsp;·&nbsp; rekord " + rekord}</p>`, "Spring igen!");
+  lasStart = performance.now() + 700;             // så att man inte råkar starta om direkt
+}
+let lasStart = 0;
+function senText() {
+  const s = Math.max(1, Math.round(Math.abs(spel.sen)));
+  return spel.sen > 0 ? s + " sek sen" : s + " sek före";
+}
+function visaSkylt(rubrik, text, knapp) {
+  $("rubrik").textContent = rubrik; $("text").innerHTML = text; $("start").textContent = knapp;
+  $("skylt").classList.remove("dold");
+}
+
+// =====================================================================
+//  STYRNING – mellanslag, eller tryck var som helst på skärmen
+// =====================================================================
+function startKnapp() {
+  if (performance.now() < lasStart) return;
+  if (lage === "paus") fortsatt(); else if (lage !== "spel") borja();
+}
+$("start").addEventListener("click", startKnapp);
+canvas.addEventListener("pointerdown", (e) => { e.preventDefault(); tryck(); });
+addEventListener("keydown", (e) => {
+  if (e.key === " ") {
+    e.preventDefault();
+    if (e.repeat) return;
+    if (lage === "spel") tryck(); else startKnapp();
+  } else if (e.key === "Escape") { if (lage === "paus") fortsatt(); else pausa(); }
+  else if (e.key.toLowerCase() === "m" && !e.repeat) bytLjud();
+});
+addEventListener("keyup", (e) => { if (e.key === " ") e.preventDefault(); });   // annars trycker mellanslag på knappen en gång till
+addEventListener("contextmenu", (e) => e.preventDefault());
+$("paus").addEventListener("click", () => { $("paus").blur(); if (lage === "paus") fortsatt(); else pausa(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) pausa(); });
+function bytLjud() {
+  ljudPa = !ljudPa;
+  if (ut) ut.gain.value = ljudPa ? 0.7 : 0;
+  try { localStorage.setItem("latelarry-ljud", ljudPa ? "pa" : "av"); } catch (fel) {}
+  visaLjud();
+}
+function visaLjud() { $("ljud").textContent = ljudPa ? "🔊" : "🔇"; }
+$("ljud").addEventListener("click", () => { $("ljud").blur(); bytLjud(); });
+visaLjud();
+
+// =====================================================================
+//  RITA
+// =====================================================================
+let W = 0, H = 0, S = 1, kant = 0;          // kant = hacket längst upp på iPhone
+function storlek() {
+  const d = Math.min(2, devicePixelRatio || 1);
+  W = innerWidth; H = innerHeight;
+  kant = Math.max(0, document.querySelector(".tillbaka").offsetTop - 10);
+  canvas.width = W * d; canvas.height = H * d;
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  S = Math.max(0.62, Math.min(1.5, Math.min(W / (H > W ? 430 : 800), H / 480)));
+}
+addEventListener("resize", storlek);
+storlek();
+
+function rund(x, y, b, h, r, farg) { ctx.fillStyle = farg; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, b, h, r) : ctx.rect(x, y, b, h); ctx.fill(); }
+function cirkel(x, y, r, farg) { ctx.fillStyle = farg; ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, 7); ctx.fill(); }
+function skriv(text, x, y, px, farg, var_ = "center") {
+  ctx.font = "bold " + px + "px system-ui, sans-serif"; ctx.textAlign = var_; ctx.textBaseline = "middle";
+  ctx.lineWidth = px / 5; ctx.lineJoin = "round"; ctx.strokeStyle = "rgba(20,14,50,0.75)"; ctx.strokeText(text, x, y);
+  ctx.fillStyle = farg; ctx.fillText(text, x, y);
+}
+const slump = (n) => { const x = Math.sin(n * 127.1) * 43758.5; return x - Math.floor(x); };
+
+function rita() {
+  requestAnimationFrame(rita);
+  const vilar = lage === "meny";
+  const t = vilar ? performance.now() / 1000 % 1000 : lage === "spel" ? tidNu() : frusen;
+  frusen = t;
+  const mark = H * (H > W ? 0.66 : 0.78), larryX = Math.max(64 * S, W * 0.17), slagX = larryX + 50 * S;
+  const fart = (W - slagX) / INST.synligt;
+  const takt = (((t / ATTONDEL / 2) % 1) + 1) % 1, puls = Math.pow(1 - takt, 3);
+
+  const g = ctx.createLinearGradient(0, 0, 0, mark);
+  g.addColorStop(0, "#1b1740"); g.addColorStop(0.6, "#5b3a86"); g.addColorStop(1, "#f08a6c");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, mark);
+  cirkel(W * 0.78, H * 0.24, 30 * S, "#ffe9b8");
+  husrad(t * fart * 0.12, mark, 110 * S, 190 * S, "#3d2b69", "#5c4390", 3);
+  husrad(t * fart * 0.35, mark, 130 * S, 120 * S, "#2a1f52", "#ffd98a", 9);
+  ctx.fillStyle = "#453a63"; ctx.fillRect(0, mark, W, H - mark);
+  ctx.fillStyle = "#6a5c8e"; ctx.fillRect(0, mark, W, 7 * S);
+  ctx.fillStyle = "#5a4d7d";
+  const platta = 90 * S, flyt = ((t * fart) % platta + platta) % platta;
+  for (let x = -flyt; x < W; x += platta) ctx.fillRect(x, mark + 26 * S, 46 * S, 5 * S);
+
+  if (!vilar) {
+    konserthus(slagX + 60 * S + (SLUT - t) * fart, mark, puls);
+    // här ska man slå
+    ctx.strokeStyle = "rgba(255,210,87," + (0.5 + 0.5 * puls) + ")"; ctx.lineWidth = 4 * S;
+    ctx.beginPath(); ctx.arc(slagX, mark - 24 * S, (27 + 4 * puls) * S, 0, 7); ctx.stroke();
+    const bredd = Math.min(S, ATTONDEL * fart * 0.92 / 44);
+    let visadRing = false;
+    for (const n of spel.noter) {
+      const om = n.tid - t;
+      if (om > INST.synligt + 0.3) break;
+      let x = slagX + om * fart, y = mark, snurr = 0;
+      if (n.svar === "perfekt" || n.svar === "nastan") {
+        const s = t - n.da;
+        if (s > 0.9) continue;
+        const kraft = n.svar === "perfekt" ? 1 : 0.6;
+        x = slagX + s * 520 * S * kraft; y = mark - (s * 620 - s * s * 700) * S * kraft; snurr = s * 11;
+      } else if (n.svar === "miss") { snurr = Math.min(1.5, (t - n.da) * 8); }
+      if (x < -60 * S) continue;
+      if (!n.svar && !visadRing && om < 0.8 && om > 0) {     // ringen krymper mot målet när det är dags
+        visadRing = true;
+        ctx.strokeStyle = "rgba(255,255,255," + (0.85 - om) + ")"; ctx.lineWidth = 3 * S;
+        ctx.beginPath(); ctx.arc(slagX, mark - 24 * S, (27 + om * 90) * S, 0, 7); ctx.stroke();
+      }
+      ctx.save(); ctx.translate(x, y - 22 * bredd); ctx.rotate(snurr); ctx.scale(bredd, bredd);
+      ritaSak(n.sak, t); ctx.restore();
+    }
+    for (const q of spel.gnistor) {
+      const s = t - q.start;
+      cirkel(slagX + Math.cos(q.v) * q.f * s * S, mark - 24 * S + Math.sin(q.v) * q.f * s * S, 4 * S * (1 - s * 2), "#ffd257");
+    }
+  }
+  larry(larryX, mark, t, takt);
+  if (!vilar) resultat(t, mark, slagX);
+}
+let frusen = 0;
+
+function husrad(flytt, mark, bredd, hojd, farg, ljus, fro) {
+  const forst = Math.floor(flytt / bredd);
+  for (let i = forst; i * bredd - flytt < W; i++) {
+    const x = i * bredd - flytt, h = hojd * (0.6 + slump(i + fro) * 0.7);
+    ctx.fillStyle = farg; ctx.fillRect(x, mark - h, bredd + 1, h);
+    ctx.fillStyle = ljus;
+    for (let r = 0; r < 5; r++) for (let k = 0; k < 3; k++) {
+      const y = mark - h + (14 + r * 26) * S;
+      if (y < mark - 24 * S && slump(i * 31 + r * 7 + k + fro) > 0.55) ctx.fillRect(x + bredd * (0.16 + k * 0.27), y, 11 * S, 13 * S);
+    }
+  }
+}
+function konserthus(x, mark, puls) {
+  if (x > W + 20) return;
+  const b = 330 * S, h = 200 * S;
+  rund(x, mark - h, b, h, 0, "#efe2c4");
+  ctx.fillStyle = "#c9b48a"; ctx.beginPath(); ctx.moveTo(x - 18 * S, mark - h); ctx.lineTo(x + b / 2, mark - h - 70 * S); ctx.lineTo(x + b + 18 * S, mark - h); ctx.fill();
+  for (let i = 0; i < 5; i++) if (i !== 2) rund(x + (22 + i * 62) * S, mark - h + 44 * S, 26 * S, h - 44 * S, 4 * S, "#fff8e6");
+  rund(x + b / 2 - 30 * S, mark - 96 * S, 60 * S, 96 * S, 8 * S, spel.sen <= 0 ? "#ffd257" : "#5a3420");
+  skriv("KONSERTHUSET", x + b / 2, mark - h + 24 * S, 20 * S, "#ffd257");
+}
+
+function ritaSak(sak, t) {
+  if (sak === "soptunna") {
+    rund(-15, -14, 30, 36, 4, "#5f8f7a"); rund(-18, -20, 36, 8, 4, "#7fb89d");
+    ctx.fillStyle = "#4a7362"; for (const x of [-8, -1, 6]) ctx.fillRect(x, -8, 3, 24);
+  } else if (sak === "duva") {
+    const v = Math.sin(t * 20) * 5;
+    cirkel(2, 2, 13, "#a9b4cf"); cirkel(-12, -9, 8, "#8f9bbb"); cirkel(-14, -11, 2, "#222");
+    ctx.fillStyle = "#ff9f43"; ctx.beginPath(); ctx.moveTo(-19, -10); ctx.lineTo(-27, -7); ctx.lineTo(-19, -5); ctx.fill();
+    ctx.fillStyle = "#7d89ab"; ctx.beginPath(); ctx.ellipse(5, 0 - v / 2, 10, 6, 0.3, 0, 7); ctx.fill();
+    ctx.fillStyle = "#ff9f43"; ctx.fillRect(-3, 14, 3, 8); ctx.fillRect(5, 14, 3, 8);
+  } else if (sak === "kon") {
+    ctx.fillStyle = "#ff7b3d"; ctx.beginPath(); ctx.moveTo(-4, -20); ctx.lineTo(4, -20); ctx.lineTo(14, 18); ctx.lineTo(-14, 18); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.fillRect(-8, -3, 16, 7); rund(-19, 16, 38, 6, 2, "#d95f27");
+  } else if (sak === "kartong") {
+    rund(-18, -14, 36, 36, 3, "#c8935a"); ctx.fillStyle = "#e2b57f"; ctx.fillRect(-4, -14, 8, 36); ctx.fillStyle = "#a87641"; ctx.fillRect(-18, -4, 36, 2);
+  } else {
+    ctx.fillStyle = "#4caf6a"; ctx.fillRect(-2, -12, 4, 20);
+    for (let i = 0; i < 5; i++) cirkel(Math.cos(i * 1.257) * 7, -14 + Math.sin(i * 1.257) * 7, 5, "#ff7bb0");
+    cirkel(0, -14, 4, "#ffd257"); ctx.fillStyle = "#b5573a"; ctx.beginPath(); ctx.moveTo(-14, 4); ctx.lineTo(14, 4); ctx.lineTo(10, 22); ctx.lineTo(-10, 22); ctx.fill();
+  }
+}
+
+// Larry: sen, svettig och i frack. Benen går i takt med musiken.
+function larry(x, mark, t, takt) {
+  const snubblar = lage !== "meny" && t - spel.snubbel >= 0 && t - spel.snubbel < 0.4, slar = lage === "meny" ? 9 : t - spel.slog;
+  const ben = Math.sin(takt * Math.PI * 2 + Math.floor(t / ATTONDEL / 2) * Math.PI * 2) , gupp = Math.abs(Math.sin(takt * Math.PI * 2)) * 6;
+  ctx.save();
+  ctx.translate(x, mark); ctx.scale(S, S); ctx.translate(0, -gupp);
+  ctx.rotate(snubblar && !LUGNT ? 0.35 : 0.08);
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  const lem = (p, bredd, farg) => { ctx.strokeStyle = farg; ctx.lineWidth = bredd; ctx.beginPath(); ctx.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]); ctx.stroke(); };
+  for (const s of [-1, 1]) {                               // ben och skor
+    const a = ben * s, fx = a * 22, fy = Math.min(gupp - 3, -3 - Math.max(0, -a) * 12);
+    lem([0, -34, 6 + a * 11, -18, fx, fy], 9, s < 0 ? "#15122b" : "#211c40"); lem([fx, fy, fx + 9, fy], 7, "#0c0a1a");
+  }
+  ctx.fillStyle = "#15122b"; ctx.beginPath(); ctx.moveTo(-10, -44); ctx.lineTo(-30 - ben * 4, -20 + gupp); ctx.lineTo(-4, -30); ctx.fill();   // frackskörtet
+  rund(-13, -72, 26, 42, 9, "#211c40"); rund(1, -70, 11, 30, 4, "#fff");
+  ctx.fillStyle = "#ff5d73"; ctx.beginPath(); ctx.moveTo(6, -68); ctx.lineTo(0, -72); ctx.lineTo(0, -64); ctx.fill(); ctx.beginPath(); ctx.moveTo(6, -68); ctx.lineTo(12, -72); ctx.lineTo(12, -64); ctx.fill();
+  cirkel(3, -86, 15, "#f3c39b"); cirkel(17, -84, 4, "#e8ab7f");
+  for (const [hx, hy, r] of [[-10, -95, 8], [-3, -101, 8], [6, -101, 7], [-14, -87, 6]]) cirkel(hx, hy, r, "#d9622b");
+  ctx.strokeStyle = "#222"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(9, -88, 5.5, 0, 7); ctx.stroke(); cirkel(10, -88, 2, "#222");
+  if (snubblar) cirkel(10, -77, 4, "#7a2c2c"); else lem([6, -78, 12, -78], 2, "#7a2c2c");
+  for (let i = 0; i < 2; i++) { const s = (t * 1.6 + i * 0.5) % 1; cirkel(-16 - s * 18, -98 + s * 12, 2.5 * (1 - s), "#8fe3ff"); }   // svett
+  const sving = slar >= 0 && slar < 0.16 ? slar / 0.16 : 1;                                             // armen slår
+  const v = -1.5 + (slar < 0.16 && slar >= 0 ? Math.sin(sving * Math.PI) * 1.9 : 0), hx = Math.cos(v) * 20, hy = -60 + Math.sin(v) * 20;
+  lem([0, -62, hx, hy], 8, "#2c2652"); cirkel(hx, hy, 5, "#f3c39b");
+  lem([hx, hy, hx + Math.cos(v + 0.5) * 30, hy + Math.sin(v + 0.5) * 30], 4, "#e8c48a"); cirkel(hx + Math.cos(v + 0.5) * 31, hy + Math.sin(v + 0.5) * 31, 4, "#e8c48a");
+  ctx.restore();
+}
+
+// Text och mätare
+function resultat(t, mark, slagX) {
+  const topp = 12 + kant, smal = W < 620;
+  const s = Math.max(0, Math.min(60, Math.floor(t / SLUT * 60))), klocka = s >= 60 ? "19:00:00" : "18:59:" + String(s).padStart(2, "0");
+  const y = topp + (smal ? 66 : 20);
+  skriv("🕖 " + klocka, W / 2, topp + 18, 24, s > 50 ? "#ff9b9b" : "#fff");
+  skriv(senText(), W / 2, topp + 46, 20, spel.sen > 0 ? "#ff9b9b" : "#9cf0a8");
+  // orkestern: en ikon tänds för varje lager
+  const ikoner = [instrument.ikon, "🎸", "🎻", "🎺"], bas_ = smal ? W / 2 - 78 : 78;
+  ikoner.forEach((ikon, i) => {
+    const pa = i === 0 || spel.orkester >= INST.lager[i - 1];
+    ctx.globalAlpha = pa ? 1 : 0.28; ctx.font = "28px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#fff";
+    ctx.fillText(ikon, bas_ + i * 52, y + (smal ? 20 : 2)); ctx.globalAlpha = 1;
+  });
+  const my = y + (smal ? 42 : 24);
+  rund(bas_ - 18, my, 192, 8, 4, "rgba(0,0,0,0.4)"); if (spel.orkester > 2) rund(bas_ - 18, my, 192 * spel.orkester / 100, 8, 4, "#ffd257");
+  skriv(spel.poang + " p" + (spel.svit >= 5 ? "   svit " + spel.svit : ""), W / 2, H - 28, 20, "#fff");
+  if (t < 0) skriv(String(Math.min(4, Math.ceil(-t / ATTONDEL / 2))), W / 2, H * 0.4, 90 * S, "#ffd257");
+  if (t < 0 || t < 3) skriv("Slå när saken är i ringen!", W / 2, H * 0.4 + 70 * S, 22 * Math.max(0.8, S), "#fff");
+  if (spel.rop && t - spel.rop.start < 0.5) {
+    const a = t - spel.rop.start;
+    ctx.globalAlpha = 1 - a * 1.6; skriv(spel.rop.text, slagX + 20 * S, mark - (130 + a * 50) * S, 26 * S, spel.rop.farg); ctx.globalAlpha = 1;
+  }
+  for (const [takt, text] of SMS) {
+    const a = t - takt * 8 * ATTONDEL;
+    if (a < 0 || a > 2.6) continue;
+    const in_ = Math.min(1, a * 5, (2.6 - a) * 5), b = Math.min(W - 30, 330), by = H * (smal ? 0.27 : 0.24);
+    ctx.globalAlpha = in_; rund(W / 2 - b / 2, by, b, 46, 14, "#fff");
+    ctx.fillStyle = "#2a2359"; ctx.font = "bold 15px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.fillText("💬 " + text, W / 2, by + 24); ctx.globalAlpha = 1;
+  }
+}
+
+const pek = matchMedia("(pointer: coarse)").matches;
+let rekordNu = 0; try { rekordNu = Number(localStorage.getItem(REKORD)) || 0; } catch (fel) {}
+visaSkylt("Late Larry", `<p>Klockan är 18:59 och konserten börjar 19:00. Larry är sen. <b>Igen.</b></p>
+  <p>${pek ? "Tryck var som helst på skärmen" : "Tryck på <b>mellanslag</b>"} i takt med musiken och slå undan allt som är i vägen. Ju bättre du slår, desto fler i orkestern spelar med.</p>
+  <p class="liten">${instrument.ikon} ${instrument.namn}${rekordNu ? " · rekord " + rekordNu : ""} · ha ljudet på!</p>`, "Spring!");
+rita();
+</script>
+</body>
+</html>

@@ -506,7 +506,7 @@ const cup = (function () {
     $("cNy").style.display = vinnare && c.vard ? "" : "none";
     $("cNy").textContent = c.typ === "dator" ? "Spela en ny cup" : "Kör en ny cup med samma spelare";
     if (!c.sakert) $("cLamna").textContent = vinnare ? "Till menyn" : "Lämna cupen";
-    if (vinnare && c.jublat !== stat.id) { c.jublat = stat.id; ljud(sista.v === jag ? "jubel" : "suck"); glom(); }
+    if (vinnare && c.jublat !== stat.id) { c.jublat = stat.id; ljud(sista.v === jag ? "storJubel" : "suck"); glom(); }
   }
 
   $("mCup").onclick = () => natverk.visaSida("cupval");

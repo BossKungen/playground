@@ -445,13 +445,13 @@ const natverk = (function () {
         duellSlag = Math.max(1, Math.round(tal(m.n, 1e5)));
         bollTakt = 1;
         const smash = p.slagTyp === "smash";
-        ljud(smash ? "smash" : "slag");
         traffRing = { x: boll.x, y: boll.y, z: boll.z, tid: 0.25, stor: smash };
         if (smash) {
           skakning = m.h ? 0.3 : 0.2;
           rop = { text: m.h ? "HOPPSMASH!" : "SMASH!", tid: 0.8, x: p.x, y: p.y + 2.5, z: p.z };
         } else if (p.slagTyp === "raddning") rop = { text: "RÄDDNING!", tid: 0.8, x: p.x, y: 1.6, z: p.z };
         raknaUtBanan();
+        slagLjud(p.slagTyp, p.hoppslag, boll.landar ? Math.abs(boll.landar.z) : 5);
       },
       land(m) {                                               // bollen landade på kompisens sida
         if (lage !== "spel" || senastSlog !== du) return;
