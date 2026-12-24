@@ -89,6 +89,7 @@
   body.flera #kSvamp { display: block; }
   body.flera:not(.pek) #pekKnappar { display: block; }
   body.flera:not(.pek) #pekKnappar .vanster, body.flera:not(.pek) #kHoppa { display: none; }
+  body.skarm .hjalp, body.skarm #pekKnappar, body.skarm #vand { display: none !important; }
   #medKompisar {
     position: fixed; left: 50%; bottom: 11svh; transform: translateX(-50%); z-index: 6; white-space: nowrap;
     font: 800 clamp(15px, 3.4svh, 24px) system-ui, sans-serif; padding: 0.5em 1.2em; cursor: pointer;
@@ -173,12 +174,12 @@
 </div>
 
 <!-- banorna ligger i en egen fil så att de är lätta att ändra -->
-<script src="banor.js?v=24"></script>
-<script src="hinder.js?v=24"></script>
-<script src="flera.js?v=24"></script>
+<script src="banor.js?v=25"></script>
+<script src="hinder.js?v=25"></script>
+<script src="flera.js?v=25"></script>
 <script src="../minispelskaos/lib/peerjs.min.js"></script>
 <script src="../minispelskaos/lib/qrcode.js"></script>
-<script src="../minispelskaos/natverk.js?v=24"></script>
+<script src="../minispelskaos/natverk.js?v=25"></script>
 
 <script>
 // =====================================================================
@@ -602,6 +603,8 @@ function uppdatera(dt) {
     if (lage === "spel") uppdateraFiender(dt);
     if (lage === "spel") uppdateraMynt(dt);
     if (lage === "spel") uppdateraFlaggor();
+  } else if (lage === "tittar") {
+    uppdateraFiender(dt);              // den stora skärmen har ingen egen spelare
   } else if (lage === "dor") {
     spelare.vy += INST.gravitation * dt;
     spelare.y += spelare.vy * dt;
@@ -764,6 +767,7 @@ function ritaFiender() {
 }
 
 function ritaSpelare() {
+  if (kompisar.tittar()) return;
   const s = spelare;
   if (s.osarbar > 0 && lage === "spel" && Math.floor(tid * 12) % 2) return;  // blinkar när man är osårbar
   let bild;
@@ -927,7 +931,7 @@ addEventListener("keydown", (e) => {
   if (lage === "start" && !e.repeat && e.key === "ArrowRight") bytBana(1);
   if (!tangenter[e.key] && (e.key === " " || e.key === "ArrowUp")) {
     if (lage === "start") nyttSpel();
-    else hoppa();
+    else if (!kompisar.tittar()) hoppa();
   }
   tangenter[e.key] = true;
 });
@@ -1014,7 +1018,7 @@ function loop(nu) {
   requestAnimationFrame(loop);
 }
 </script>
-<script src="kompisar.js?v=24"></script>
+<script src="kompisar.js?v=25"></script>
 <script>requestAnimationFrame(loop);</script>
 </body>
 </html>

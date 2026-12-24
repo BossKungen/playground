@@ -80,6 +80,7 @@ Hindren finns i `hinder.js`, med sina inställningar högst upp.
 
 ## Spela med kompisar
 - Upp till **sex spelare** på samma bana, **var och en på sin egen skärm**. En startar ett rum, och de andra skannar QR-koden eller skriver de fem siffrorna.
+- **Bara mobiler:** välj **Visa bara banan här** på datorn. Då spelar en till sex på mobilerna, och datorn visar banan, följer den som leder och har ett streck högst upp med hur långt alla har kommit. Fienderna och mynten på datorn är bara till för syns skull, eftersom varje mobil har sina egna.
 - Man väljer mellan alla banor. **Svampskogen** (bana 3) finns också i Minispelskaos.
 - De andra syns som genomskinliga figurer. Man springer igenom varandra.
 - Alla har **tre svampar** att lägga ut (S på tangentbordet). De andra fastnar och blir snurriga i 1,5 sekunder.

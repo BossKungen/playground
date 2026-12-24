@@ -19,6 +19,7 @@ const kompisar = (function () {
 
   let nat = null, rum = null;            // nat = jag håller i rummet, rum = jag är med i någon annans
   let kod = "", minNr = 0, namnen = {}, mittNamn = "";
+  let bara = false;                      // sant när den här skärmen bara visar banan och alla spelar på mobiler
   let oppen = false, lopp = null;        // lopp = det som pågår på min skärm
   let flaggor = 0;                       // så många flaggor jag har passerat
   let andra = new Map(), svampar = [], tagna = new Set(), minaSvampar = 0;
@@ -69,15 +70,15 @@ const kompisar = (function () {
     });
     for (const f of [namn, siffror]) f.onkeydown = (e) => { if (e.key === "Enter" && (forslag || siffror.value)) gaMed(); };
     visa(el("h2", { textContent: "Spela med kompisar" }), el("p", { textContent: "Alla springer på samma bana, var och en på sin egen skärm. Upp till sex spelare." }), namn,
-      ...(forslag ? [rad(knapp("Gå med", gaMed))] : [rad(knapp("Starta ett rum", medNamn(startaRum))), el("p", { textContent: "eller gå med i en kompis rum:" }), rad(siffror, knapp("Gå med", gaMed))]),
+      ...(forslag ? [rad(knapp("Gå med", gaMed))] : [rad(knapp("Starta ett rum", medNamn(() => startaRum(false)))), rad(knapp("📺 Visa bara banan här, alla spelar på mobiler", () => startaRum(true), "lugn")), el("p", { textContent: "eller gå med i en kompis rum:" }), rad(siffror, knapp("Gå med", gaMed))]),
       besked, knapp("Tillbaka", lamna, "lugn"));
   }
   function lamna() {
     if (nat) { for (const s of spelarna) if (s.gast) nat.taBort(s.gast); nat.stang(); }
     if (rum) rum.stang();
     nat = rum = null;
-    lopp = null; spelarna = []; namnen = {};
-    document.body.classList.remove("flera");
+    lopp = null; spelarna = []; namnen = {}; bara = false;
+    document.body.classList.remove("flera", "skarm");
     if (location.search) try { history.replaceState(null, "", location.pathname); } catch (fel) {}
     stang();
     if (lage !== "laddar") visaStart();
@@ -86,13 +87,14 @@ const kompisar = (function () {
   // ===================================================================
   //  JAG HÅLLER I RUMMET
   // ===================================================================
-  let spelarna = [];                     // { nr, namn, total, gast } där den första är jag
+  let spelarna = [];                     // { nr, namn, total, gast } där den första är jag, om jag spelar själv
   let vald = 0, loppet = null, resultat = null;
-  function startaRum() {
+  function startaRum(baraVisa) {
+    bara = baraVisa;
     kod = String(10000 + Math.floor(Math.random() * 90000));
-    minNr = 0; loppet = null; resultat = null;
-    spelarna = [{ nr: 0, namn: mittNamn, total: 0, gast: null }];
-    namnen = { 0: mittNamn };
+    minNr = bara ? -1 : 0; loppet = null; resultat = null;
+    spelarna = bara ? [] : [{ nr: 0, namn: mittNamn, total: 0, gast: null }];
+    namnen = bara ? {} : { 0: mittNamn };
     nat = natverk.vard(kod, {
       nyGast(g) {
         const nr = FLERA.FIGURER.findIndex((_, i) => !spelarna.some((s) => s.nr === i));
@@ -119,6 +121,7 @@ const kompisar = (function () {
   function ritaRummet() {
     if (!nat || loppet) return;
     if (resultat) { visaResultat(resultat); return; }
+    const minst = bara ? 1 : 2;
     const adress = new URL(location.protocol === "file:" ? NATET : location.href);
     adress.hash = ""; adress.search = "?rum=" + kod;
     const qr = el("canvas", { width: 420, height: 420 });
@@ -129,8 +132,8 @@ const kompisar = (function () {
     for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) if (q.isDark(a, b)) x.fillRect(marg + b * r, marg + a * r, r, r);
     visa(rad(qr, el("div", {}, el("p", { textContent: "Skanna koden, eller öppna Platforms och skriv:" }), el("div", { className: "kod", textContent: kod }))),
       rad(...spelarna.map((s) => vem(s.nr))), banval(),
-      rad(knapp(spelarna.length > 1 ? "Starta" : "Väntar på kompisar …", startaLopp), knapp("Stäng rummet", lamna, "lugn")));
-    ruta.querySelectorAll(".rad:last-child button")[0].disabled = spelarna.length < 2;
+      rad(knapp(spelarna.length >= minst ? "Starta" : bara ? "Väntar på mobiler …" : "Väntar på kompisar …", startaLopp), knapp("Stäng rummet", lamna, "lugn")));
+    ruta.querySelectorAll(".rad:last-child button")[0].disabled = spelarna.length < minst;
   }
   function banval() {
     return rad(...VAGAR.map((b, i) => { const k = knapp(b.namn, () => { vald = i; ritaRummet(); }, "lugn"); k.setAttribute("aria-pressed", String(i === vald)); return k; }));
@@ -263,7 +266,7 @@ const kompisar = (function () {
     placeraSpelare();
     spelare.paMarken = true;
     kameraX = Math.max(0, spelare.x - BREDD * 0.4);
-    document.body.classList.add("flera");
+    document.body.classList.add(bara ? "skarm" : "flera");
     visaSvampar();
     lage = "vantar";
     stang();
@@ -288,7 +291,7 @@ const kompisar = (function () {
   function visaResultat(lista) {
     lopp = null;
     if (lage !== "laddar") visaStart();
-    document.body.classList.remove("flera");
+    document.body.classList.remove("flera", "skarm");
     const tabell = el("table", {}, el("tr", {}, ...["", "", "", "", "Totalt"].map((t) => el("th", { textContent: t }))));
     for (const [nr, plats, mal, procent, p, total] of lista) if (FLERA.FIGURER[nr]) {
       tabell.append(el("tr", {}, el("td", { textContent: plats }), el("td", {}, vem(nr)), el("td", { textContent: mal !== null ? sv(mal) + " s" : procent + " %" }), el("td", { textContent: "+" + p }), el("td", { textContent: total })));
@@ -299,6 +302,22 @@ const kompisar = (function () {
         : [el("p", { textContent: "Väntar på nästa bana …" }), knapp("Lämna", lamna, "lugn")]));
   }
 
+  // Den stora skärmen följer den som leder av dem som inte är i mål
+  function foljLedaren() {
+    const kvar = [...andra.values()].filter((a) => a.vad !== 4), forst = kvar.length ? Math.max(...kvar.map((a) => a.x)) : andra.size && bana.mal ? bana.mal.x : bana.start.x;
+    spelare.x = forst - BREDD * 0.2;
+  }
+  // Ett streck högst upp visar hur långt alla har kommit
+  function ritaVagen() {
+    const v = 90, h = BREDD - 90, y = 104, slut = bana.mal ? bana.mal.x : bana.kolumner * RUTA;
+    ctx.fillStyle = "rgba(20, 30, 60, 0.6)"; ctx.fillRect(v, y - 5, h - v, 10);
+    ctx.fillStyle = "#ffe14d"; ctx.fillRect(h - 4, y - 16, 8, 32);
+    for (const a of andra.values()) {
+      const del = Math.max(0, Math.min(1, (a.x - bana.start.x) / Math.max(1, slut - bana.start.x)));
+      ctx.drawImage(figur(a.nr, "front"), v + (h - v) * del - 24, y - 32, 48, 48);
+    }
+  }
+
   setInterval(vardTakt, 50);
   $("medKompisar").onclick = () => visaVal();
   const inbjudan = new URLSearchParams(location.search).get("rum");      // kom hit via QR-koden
@@ -307,15 +326,17 @@ const kompisar = (function () {
   // Det här använder spelet i index.html
   return {
     spelar: () => !!lopp,
+    tittar: () => !!lopp && bara,
     menyOppen: () => oppen,
     laggSvamp,
     uppdatera(dt) {
       const t = (nu() - lopp.start) / 1000;
       tid = Math.max(0, t);                                        // samma tid för alla, så att plattformarna är på samma ställe
-      if (lage === "vantar" && t >= 0) { lage = "spel"; flaggor = bana.kontroller.filter((k) => k.aktiv).length; spela("kontroll", 0.6); }
+      if (lage === "vantar" && t >= 0) { lage = bara ? "tittar" : "spel"; flaggor = bana.kontroller.filter((k) => k.aktiv).length; spela("kontroll", 0.6); }
       const n = bana.kontroller.filter((k) => k.aktiv).length;
       if (lage === "spel" && n > flaggor) { flaggor = n; sag({ t: "flagga", n: n - 1, m: mynt }); }
       FLERA.flyttaAndra(andra, dt);
+      if (bara) foljLedaren();
       if (rum) rum.plats(minPlats());
     },
     svampkoll() {
@@ -337,14 +358,17 @@ const kompisar = (function () {
     },
     ritaAndra() {
       FLERA.ritaSvampar(ctx, svampar, tagna, BILD.mushroom_red, kameraX, BREDD, tid);
-      FLERA.ritaAndra(ctx, andra, figur, namnen, kameraX, BREDD, tid);
+      FLERA.ritaAndra(ctx, andra, figur, namnen, kameraX, BREDD, tid, bara ? 1 : undefined);
       if (spelare.snurrig > 0) FLERA.ritaStjarnor(ctx, spelare.x - kameraX, spelare.y, tid);
     },
     ritaHud() {
       const t = (nu() - lopp.start) / 1000, fore = [...andra.values()].filter((a) => a.vad === 4 || a.x > spelare.x).length;
-      textMedKant(fore + 1 + (fore < 2 ? ":a" : ":e"), 80, 60, 44, "#ffe14d", "left");
-      ctx.drawImage(BILD.hud_coin, 180, 14, 56, 56);
-      textMedKant("× " + mynt, 242, 56, 34, "#fff", "left");
+      if (bara) ritaVagen();
+      else textMedKant(fore + 1 + (fore < 2 ? ":a" : ":e"), 80, 60, 44, "#ffe14d", "left");
+      if (!bara) {
+        ctx.drawImage(BILD.hud_coin, 180, 14, 56, 56);
+        textMedKant("× " + mynt, 242, 56, 34, "#fff", "left");
+      }
       textMedKant(bana.namn.toUpperCase(), BREDD / 2, 54, 30, "#fff");
       textMedKant(sv(Math.max(0, lopp.mal ?? t)) + " s", BREDD - 70, 56, 34, "#fff", "right");
       if (t < 0) textMedKant(String(Math.min(3, Math.ceil(-t))), BREDD / 2, 400, 220, "#ffe14d");
