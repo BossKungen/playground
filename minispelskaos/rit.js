@@ -101,6 +101,7 @@ const ljud = (function () {
     faller: () => ton(700, 90, 0.8, { volym: 0.15 }),
     avslojar: () => ton(440, 520, 0.12),
     pil: () => { ton(240, 120, 0.09, { typ: "square", volym: 0.12 }); ton(1400, 500, 0.05, { volym: 0.06 }); },
+    kaglor: () => { for (let i = 0; i < 6; i++) ton(slump(700, 1300), 380, 0.07, { typ: "square", volym: 0.07, om: i * 0.045 }); ton(200, 70, 0.25, { volym: 0.25 }); },
     boom: () => { ton(170, 30, 0.8, { typ: "sawtooth", volym: 0.3 }); ton(90, 25, 0.9, { volym: 0.4 }); },
     plask: () => { ton(600, 130, 0.3, { volym: 0.2 }); ton(900, 300, 0.15, { volym: 0.08, om: 0.08 }); },
     hopp: () => ton(300, 620, 0.16, { volym: 0.1 }),

@@ -121,6 +121,9 @@
     #duellSkjut { left: auto; right: 4%; margin: 0; width: 24%; bottom: 50%; transform: translateY(50%); }
     #duellSkjut.nere { transform: translateY(calc(50% + 6px)); }
   }
+  /* bowling */
+  .vy[data-s="bowling"] { padding: 0; background: #3a1f5c; }
+  #bowlingDuk { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
   /* dart */
   .vy[data-s="dart"] { padding: 0; background: #14382c; }
   #dartDuk { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -155,6 +158,7 @@
   <div class="vy" data-s="drag"><h2 id="dragVaxel"></h2><div id="varv"><i id="varvOrange"></i><i id="varvGult"></i><i id="varvGront"></i><i id="nal"></i></div><button class="rundknapp" id="vaxla">VÄXLA</button><p id="dragText"></p><div id="blixt"></div></div>
   <div class="vy" data-s="fri"><div id="friYta"><p id="friText"></p><div id="friSpak"><div id="friKnopp"></div></div></div><div class="tidrad" id="siktRad" style="position:absolute;left:0;right:0;top:0;border-radius:0"><i id="siktTid"></i></div></div>
   <div class="vy" data-s="dart"><canvas id="dartDuk"></canvas></div>
+  <div class="vy" data-s="bowling"><canvas id="bowlingDuk"></canvas></div>
   <div class="vy" data-s="duell"><canvas id="duellDuk"></canvas><button id="duellSkjut">SKJUT</button></div>
   <div class="vy" data-s="tavla"><p id="rSpel"></p><div class="tal" id="rPlats"></div><p id="rText"></p><h2 id="rPoang"></h2><p id="rTotal"></p></div>
 </div>
@@ -162,19 +166,21 @@
 <div id="tappad" class="doljd"><b>Tappade kontakten</b><span>Försöker hitta den stora skärmen igen. Du har kvar dina poäng.</span></div>
 
 <script src="lib/peerjs.min.js"></script>
-<script src="installningar.js?v=27"></script>
-<script src="natverk.js?v=27"></script>
-<script src="../platforms/hinder.js?v=27"></script>
-<script src="../platforms/flera.js?v=27"></script>
-<script src="../platforms/banor.js?v=27"></script>
-<script src="spel/varld.js?v=27"></script>
-<script src="spel/loppbanor.js?v=27"></script>
-<script src="kontroll.js?v=27"></script>
-<script src="kontroll-lopp.js?v=27"></script>
-<script src="kontroll-fler.js?v=27"></script>
-<script src="spel/darttavla.js?v=27"></script>
-<script src="kontroll-dart.js?v=27"></script>
-<script src="spel/duellmal.js?v=27"></script>
-<script src="kontroll-duell.js?v=27"></script>
+<script src="installningar.js?v=28"></script>
+<script src="natverk.js?v=28"></script>
+<script src="../platforms/hinder.js?v=28"></script>
+<script src="../platforms/flera.js?v=28"></script>
+<script src="../platforms/banor.js?v=28"></script>
+<script src="spel/varld.js?v=28"></script>
+<script src="spel/loppbanor.js?v=28"></script>
+<script src="kontroll.js?v=28"></script>
+<script src="kontroll-lopp.js?v=28"></script>
+<script src="kontroll-fler.js?v=28"></script>
+<script src="spel/darttavla.js?v=28"></script>
+<script src="kontroll-dart.js?v=28"></script>
+<script src="spel/duellmal.js?v=28"></script>
+<script src="kontroll-duell.js?v=28"></script>
+<script src="spel/bowlingbana.js?v=28"></script>
+<script src="kontroll-bowling.js?v=28"></script>
 </body>
 </html>
