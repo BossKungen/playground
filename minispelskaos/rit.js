@@ -100,6 +100,17 @@ const ljud = (function () {
     rulla: () => ton(160, 90, 0.6, { volym: 0.15 }),
     faller: () => ton(700, 90, 0.8, { volym: 0.15 }),
     avslojar: () => ton(440, 520, 0.12),
+    pil: () => { ton(240, 120, 0.09, { typ: "square", volym: 0.12 }); ton(1400, 500, 0.05, { volym: 0.06 }); },
+    boom: () => { ton(170, 30, 0.8, { typ: "sawtooth", volym: 0.3 }); ton(90, 25, 0.9, { volym: 0.4 }); },
+    plask: () => { ton(600, 130, 0.3, { volym: 0.2 }); ton(900, 300, 0.15, { volym: 0.08, om: 0.08 }); },
+    hopp: () => ton(300, 620, 0.16, { volym: 0.1 }),
+    duck: () => ton(420, 210, 0.14, { volym: 0.1 }),
+    glid: () => ton(420, 900, 0.18, { volym: 0.08 }),
+    knuff: () => ton(260, 110, 0.12, { typ: "square", volym: 0.09 }),
+    vaxla: () => ton(180, 380, 0.2, { typ: "sawtooth", volym: 0.09 }),
+    turbo: () => ton(260, 1200, 0.4, { typ: "sawtooth", volym: 0.1 }),
+    hmm: () => ton(300, 240, 0.25, { typ: "square", volym: 0.06 }),
+    mjau: () => ton(520, 980, 0.35, { typ: "sawtooth", volym: 0.1 }),
     tavla: () => lat([523, 659, 784, 1047], 0.12, 0.3),
     fanfar: () => { lat([523, 523, 523, 698, 880], 0.14, 0.3); ton(1047, 1047, 0.8, { om: 0.72 }); },
   };
@@ -109,8 +120,34 @@ const ljud = (function () {
   return spela;
 })();
 
+// ---------- SÅDANT SOM FLERA MINISPEL ANVÄNDER ----------
+function effekter() {                        // stänk och texter som flyger upp
+  let prickar = [], texter = [];
+  return {
+    stank(x, y, farg, antal, fart) { for (let i = 0; i < antal; i++) prickar.push({ x, y, vx: slump(-fart, fart), vy: slump(-fart, fart), tid: slump(0.25, 0.6), farg }); },
+    text(t, x, y, farg, storlek = 28) { texter.push({ t, x, y, farg, storlek, tid: 1.1 }); },
+    uppdatera(dt) {
+      for (const p of prickar) { p.x += p.vx * dt; p.y += p.vy * dt; p.tid -= dt; }
+      for (const t of texter) { t.y -= 40 * dt; t.tid -= dt; }
+      prickar = prickar.filter((p) => p.tid > 0); texter = texter.filter((t) => t.tid > 0);
+    },
+    rita() {
+      for (const p of prickar) { ctx.globalAlpha = Math.min(1, p.tid * 4); rit.cirkel(p.x, p.y, 5, p.farg); }
+      for (const t of texter) { ctx.globalAlpha = Math.min(1, t.tid * 2); rit.kanttext(t.t, t.x, t.y, t.storlek, t.farg); }
+      ctx.globalAlpha = 1;
+    },
+  };
+}
+function nedrakning(kvar = 3) {               // 3, 2, 1 …
+  return {
+    get pagar() { return kvar > 0; }, get kvar() { return kvar; },
+    tick(dt) { const fore = Math.ceil(kvar); kvar -= dt; if (Math.ceil(kvar) !== fore) ljud(kvar > 0 ? "tick" : "start"); },
+    rita() { if (kvar > 0) rit.kanttext(String(Math.ceil(kvar)), BREDD / 2, 440, 200, "#ffd23f"); },
+  };
+}
+
 // ---------- MINISPELEN lägger till sig själva i den här listan ----------
-//  { id, namn, ikon, farg, regler: ["…"], skapa(spelarna, kaos) }
+//  { id, namn, ikon, farg, regler: ["…"], skapa(spelarna, kaos) }, och minst: 2 om man inte kan spela ensam.
 //  skapa ger tillbaka { uppdatera(dt), rita(), handelse(spelare, m) }.
 //  Spelet ropar på kaos.slut([{ s, varde, text }]) när det är klart. Högst varde vinner.
 //  Den som inte fick något resultat alls har också inget: true, och får inga poäng.

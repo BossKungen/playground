@@ -67,6 +67,10 @@ function el(tagg, klass, text) {
 }
 const figurBild = (s) => Object.assign(el("img"), { src: `grafik/character_${FARGER[s.nr].namn}_front.png`, alt: "" });
 
+// De valda spelen. Några kräver minst två spelare och hoppas över om man är ensam.
+const raknas = (sp) => spelare.length >= (sp.minst || 1);
+const spelbara = () => SPELEN.filter((sp) => !bortvalda.has(sp.id) && raknas(sp));
+
 let lobbyBild = "";
 function ritaLobby() {
   const bild = JSON.stringify([spelare.map((s) => [s.id, s.namn, borta(s)]), [...bortvalda]]);
@@ -88,7 +92,7 @@ function ritaLobby() {
     b.onclick = () => { if (!bortvalda.delete(sp.id)) bortvalda.add(sp.id); ritaLobby(); };
     return b;
   }));
-  $("starta").disabled = !spelare.length || bortvalda.size === SPELEN.length;
+  $("starta").disabled = !spelbara().length;
 }
 function ritaQR(text) {
   const q = qrcode(0, "M");
@@ -126,8 +130,8 @@ function tillLobby() {
   spelare.forEach(visaVila);
 }
 function startaKaoset() {
-  program = SPELEN.filter((sp) => !bortvalda.has(sp.id));
-  if (!program.length || !spelare.length) return;
+  if (!spelbara().length) return;
+  program = spelbara();
   programNr = 0;
   for (const s of spelare) s.total = 0;
   hallVaken();
@@ -280,7 +284,7 @@ setInterval(() => {
   for (const s of [...spelare]) if (nat.tyst(s.gast) > 30000) taBort(s);      // borta länge: lämna platsen till någon annan
   const k = nat.kontakt(), nagon = k.direkt || k.reserv > 0;
   $("status").textContent = !nagon ? (nu() > 12000 ? "Får ingen kontakt med nätet. Kolla att du har internet." : "Kopplar upp …")
-    : !spelare.length ? "Väntar på spelare …" : spelare.length === 1 ? "En spelare är med. Det blir roligare med fler!" : spelare.length + " spelare är med.";
+    : !spelare.length ? "Väntar på spelare …" : spelare.length === 1 ? "En spelare är med. " + SPELEN.filter((sp) => !raknas(sp)).map((sp) => sp.namn).join(" och ") + " kräver minst två." : spelare.length + " spelare är med.";
   ritaLobby();
 }, 500);
 
