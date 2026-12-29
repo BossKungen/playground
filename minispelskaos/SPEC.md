@@ -1,7 +1,7 @@
-# Minispelskaos – spec, version 1.1
+# Minispelskaos – spec, version 2
 
 ## Idén i en mening
-Upp till **sex spelare** tävlar i **sex snabba minispel** på en gemensam stor skärm, med **mobilen eller surfplattan som handkontroll**. Det ska vara kul från 9 år och uppåt.
+Upp till **sex spelare** tävlar i **elva snabba minispel** på en gemensam stor skärm, med **mobilen eller surfplattan som handkontroll**. Det ska vara kul från 9 år och uppåt.
 
 ---
 
@@ -11,7 +11,7 @@ Upp till **sex spelare** tävlar i **sex snabba minispel** på en gemensam stor 
 3. Tryck **Starta**. Före varje spel visas reglerna i några sekunder.
 4. Efter varje spel visas **topplistan**: resultatet från senaste spelet till vänster och sammanlagt till höger. Nästa spel startar av sig självt, eller med knappen.
 
-Man kan välja bort minispel i lobbyn. Kommer någon in mitt i är man med från nästa spel. Tappar mobilen kontakten eller laddas om får man tillbaka sin figur och sina poäng.
+Man kan välja bort minispel i lobbyn. Hot Potato och Penguin Sumo kräver minst två spelare och hoppas över om man är ensam. Kommer någon in mitt i är man med från nästa spel. Tappar mobilen kontakten eller laddas om får man tillbaka sin figur och sina poäng.
 
 ## Poäng
 | Plats | 1 | 2 | 3 | 4 | 5 | 6 |
@@ -29,10 +29,24 @@ Man kan välja bort minispel i lobbyn. Kommer någon in mitt i är man med från
 | 🧠 **Färgföljden** | Kom ihåg färgerna och tryck dem i rätt ordning på tid. Först fyra färger, sedan en till för varje runda, men alltid bara rött, blått, gult och grönt. Fel = ute | Sist kvar |
 | 🎳 **Rulla nära kanten** | Håll in så växer mätaren, släpp så rullar bollen. Alla rullar samtidigt på banor bredvid varandra. Tre försök, över kanten räknas inte | Närmast kanten i sitt bästa försök |
 | 🎨 **Färgjakten** | Tryck när mobilen visar samma färg som den stora skärmen. Sex rundor. I de två sista står ett ord i en annan färg, och då är det textens färg som gäller | Flest poäng: snabbt ger mer, fel färg ger −50 |
-| 🏁 **Kapplöpningen** | Spring och hoppa på din egen skärm, på en bana med hinder. Den stora skärmen visar loppet som en tv-sändning. Lägg ut svampar som de andra fastnar i | Först till flaggan, men varje mynt drar av en halv sekund |
+| 🪵 **Log Dodge** | HOPPA över bruna stockar på marken, DUCKA för orange som flyger. Tryck när stocken är i den ljusa zonen. Allt snabbare, en träff och du är ute | Sist kvar |
+| 🐭 **Tyst som en mus** | Håll in SMYG. Katten vänder sig om, ibland på låtsas. Rör du dig då får du börja om | Först till osten |
+| 🏎️ **Drag Race** | Tryck när nålen är i det lilla gröna fältet. Grönt ger turbo, gult är okej, orange och utanför bromsar. Första trycket är i nedräkningen och ger raketstart. Fem växlingar | Först i mål |
+| 🥔 **Hot Potato** | Spring runt på en bana med väggar och trög brunsås. Spring på någon för att ge bort potatisen. Ingen vet när den smäller. Högst tre spelare: två liv var, annars ett | Sist kvar |
+| 🎯 **Dart** | Håll in, dra siktet och släpp för att kasta. Alla kastar samtidigt på samma tavla: tre rundor med tre pilar | Flest poäng |
+| 🐧 **Penguin Sumo** | Alla siktar och laddar samtidigt i fem sekunder, i hemlighet. Sedan skjuts alla iväg på en gång. Isflaket smälter efter varje skott. Tre ronder | Flest vunna ronder |
+| 🏁 **Kapplöpningen** (pausad) | Spring och hoppa på din egen skärm, på en bana med hinder. Den stora skärmen visar loppet som en tv-sändning. Lägg ut svampar som de andra fastnar i | Först till flaggan, men varje mynt drar av en halv sekund |
 | ☃️ **Snöbollskriget** | 45 sekunder. Mynt ger 1 poäng och en träff 2. Den som träffas blir yr en sekund och tappar upp till tre mynt som andra kan ta | Flest poäng |
 
 I *Rulla nära kanten* är banan olika trög varje gång man spelar, men lika för alla.
+
+Har flera lika många ronder i *Penguin Sumo* avgör hur länge man klarade sig.
+
+## Dart
+- Siktet börjar på ett nytt ställe för varje pil. Det rör sig så långt som man drar, så fingret behöver inte vara på tavlan.
+- Handen darrar mest i början, är stadigast efter ungefär en sekund och blir trött efter knappt tre.
+- Poäng som på en riktig tavla: fältets siffra, gånger två i ytterringen, gånger tre i mellanringen, 25 och 50 i mitten. Ringarna är bredare än på riktigt, så att de går att träffa på en mobil.
+- Varje runda tar högst 16 sekunder. Pilar man inte hinner kasta ger inga poäng.
 
 ## Kapplöpningen
 - **Hindren** är rasande plattor, studsmattor, rörliga plattformar, taggar och flygande bin. Var och en har sin egen kopia av banan, så plattorna rasar bara för en själv.
@@ -47,10 +61,23 @@ I *Rulla nära kanten* är banan olika trög varje gång man spelar, men lika f�
 - Mobilen mäter själv när man trycker, så att ett långsamt nät inte avgör vem som vinner.
 - Figurerna är från Kenney (CC0). Den blå är den gröna i en ny färg. Ljuden görs i webbläsaren.
 
+## Tangentbord (handkontrollen på en dator)
+| Spel | Tangenter |
+|---|---|
+| Log Dodge | Pil upp eller W hoppar, pil ner eller S duckar |
+| Tyst som en mus | Håll in mellanslag |
+| Drag Race | Mellanslag |
+| Hot Potato | Pilar eller WASD |
+| Dart | Håll in mellanslag, styr med pilarna och släpp för att kasta |
+| Penguin Sumo | Pilar eller WASD siktar, håll in mellanslag för att ladda |
+| Snöbollskriget | Pilar |
+
 ## Bygga vidare
 - Alla siffror finns i `installningar.js`.
 - Arenan i Snöbollskriget ritas med tecken i `spel/arena.js`.
-- Nytt minispel? Lägg en fil i `spel/`, se formatet i slutet av `rit.js`, och lägg till filen i `index.html`. Behöver det en ny knapp i mobilen läggs den i `spelare.html` och `kontroll.js`.
+- Banan i Hot Potato ritas med tecken högst upp i `spel/potatis.js`.
+- Darttavlan, med ringar och poäng, ligger i `spel/darttavla.js`.
+- Nytt minispel? Lägg en fil i `spel/`, se formatet i slutet av `rit.js`, och lägg till filen i `index.html`. Behöver det en ny knapp i mobilen läggs den i `spelare.html` och `kontroll.js`. `kontroll-dart.js` visar hur ett spel kan ha sin egen fil för mobilen.
 
 ## Idéer till senare (inte nu)
-Hur många?, Tjuven, Het potatis, Knuffas, Frys!, Skaka läsken
+Hur många?, Tjuven, Frys!, Skaka läsken

@@ -1,6 +1,6 @@
 // PENGUIN SUMO: alla siktar och laddar samtidigt i fem sekunder. Sedan skjuts alla iväg på en gång!
 SPELEN.push({
-  id: "sumo", namn: "Penguin Sumo", ikon: "🐧", farg: "#145a86",
+  id: "sumo", minst: 2, namn: "Penguin Sumo", ikon: "🐧", farg: "#145a86",
   regler: ["Du har fem sekunder på dig att sikta och ladda. Sedan skjuts ALLA iväg samtidigt!", "Knuffa de andra i vattnet, men ta inte i så att du själv åker i. Flest vunna ronder av tre vinner."],
   skapa(spelarna, kaos) {
     const U = INST.sumo, R = 30, CX = BREDD / 2, CY = 392, fx = effekter();

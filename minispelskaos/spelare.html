@@ -83,6 +83,38 @@
     #svampKnapp { margin-left: auto; }
   }
 
+  /* log dodge */
+  #stockKnappar { flex: 1; width: 100%; min-height: 0; display: grid; grid-template-rows: 1fr 1fr; gap: 14px; }
+  #stockKnappar button { border: none; border-radius: 30px; font-weight: 900; font-size: 12vmin; color: #fff; }
+  #hoppa { background: #2fa85a; box-shadow: 0 10px 0 #1b6e39; } #ducka { background: #e0572c; box-shadow: 0 10px 0 #96330f; }
+  #stockKnappar button.nere { transform: translateY(6px); filter: brightness(1.2); }
+  @media (orientation: landscape) { #stockKnappar { grid-template-rows: none; grid-template-columns: 1fr 1fr; } }
+
+  /* tyst som en mus */
+  #smyg { background: #8a63c9; box-shadow: 0 14px 0 #553a85; } #smyg.nere { box-shadow: 0 4px 0 #553a85; background: #2fa85a; }
+
+  /* drag race */
+  #varv { position: relative; width: min(100%, 560px); height: 64px; border-radius: 18px; background: #16181f; overflow: hidden; flex: none; }
+  #varv i { position: absolute; top: 0; bottom: 0; }
+  #varvOrange { background: #e0672c; } #varvGult { background: #ffd23f; } #varvGront { background: #16b84e; } 
+  #blixt { position: absolute; inset: 0; opacity: 0; pointer-events: none; display: flex; align-items: center; justify-content: center; font-size: 13vmin; font-weight: 900; color: #fff; text-shadow: 0 3px 0 rgba(0,0,0,.4); z-index: 3; }
+  #blixt.pa { animation: blixt 0.7s ease-out; }
+  @keyframes blixt { 0%, 35% { opacity: 0.95; } 100% { opacity: 0; } }
+  #nal { width: 8px; margin-left: -4px; background: #fff; box-shadow: 0 0 0 3px #000; left: 0; }
+  #vaxla.rundknapp { width: min(62vmin, 44vh, 340px); font-size: 10vmin; }
+  #dragText { min-height: 1.4em; }
+  @media (orientation: landscape) and (max-height: 480px) { .vy[data-s="drag"] { gap: 8px; padding: 6px 16px; } #varv { height: 48px; } #vaxla.rundknapp { width: 34vh; font-size: 7vmin; box-shadow: 0 8px 0 #a81f2f; } }
+
+  /* spaken: penguin sumo och hot potato */
+  #friYta { position: absolute; inset: 0; }
+  #friYta p { position: absolute; left: 0; right: 0; top: 18px; margin: 0 auto; pointer-events: none; }
+  #friSpak { position: absolute; width: 210px; height: 210px; margin: -105px 0 0 -105px; border-radius: 50%; border: 4px solid rgba(255,255,255,.6); background: rgba(255,255,255,.12); pointer-events: none; }
+  #friKnopp { position: absolute; left: 50%; top: 50%; width: 84px; height: 84px; margin: -42px 0 0 -42px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; font-size: 46px; }
+
+  /* dart */
+  .vy[data-s="dart"] { padding: 0; background: #14382c; }
+  #dartDuk { position: absolute; inset: 0; width: 100%; height: 100%; }
+
   .tal { font-size: 24vmin; line-height: 1; font-weight: 900; color: #ffd23f; }
   #tappad { position: fixed; inset: 0; z-index: 9; background: rgba(20, 10, 45, .93); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 28px; text-align: center; font-size: 19px; line-height: 1.4; }
   #tappad b { font-size: 28px; }
@@ -108,20 +140,28 @@
   <div class="vy" data-s="jakt"><div id="jaktYta"><h2 id="jaktText"></h2></div></div>
   <div class="vy" data-s="sno"><div id="spakYta"><div id="spak"><div id="knopp"></div></div></div><button id="kasta">KASTA</button><div id="yr">Träffad!</div></div>
   <div class="vy" data-s="lopp"><canvas id="loppDuk"></canvas><div id="loppKnappar"><div id="gaYta"><b>◀</b><b>▶</b></div><button id="svampKnapp"></button><button id="hoppKnapp">HOPPA</button></div></div>
+  <div class="vy" data-s="stock"><div id="stockKnappar"><button id="hoppa">⬆ HOPPA</button><button id="ducka">⬇ DUCKA</button></div></div>
+  <div class="vy" data-s="mus"><p id="musText"></p><button class="rundknapp" id="smyg">SMYG</button></div>
+  <div class="vy" data-s="drag"><h2 id="dragVaxel"></h2><div id="varv"><i id="varvOrange"></i><i id="varvGult"></i><i id="varvGront"></i><i id="nal"></i></div><button class="rundknapp" id="vaxla">VÄXLA</button><p id="dragText"></p><div id="blixt"></div></div>
+  <div class="vy" data-s="fri"><div id="friYta"><p id="friText"></p><div id="friSpak"><div id="friKnopp"></div></div></div><div class="tidrad" id="siktRad" style="position:absolute;left:0;right:0;top:0;border-radius:0"><i id="siktTid"></i></div></div>
+  <div class="vy" data-s="dart"><canvas id="dartDuk"></canvas></div>
   <div class="vy" data-s="tavla"><p id="rSpel"></p><div class="tal" id="rPlats"></div><p id="rText"></p><h2 id="rPoang"></h2><p id="rTotal"></p></div>
 </div>
 
 <div id="tappad" class="doljd"><b>Tappade kontakten</b><span>Försöker hitta den stora skärmen igen. Du har kvar dina poäng.</span></div>
 
 <script src="lib/peerjs.min.js"></script>
-<script src="installningar.js?v=25"></script>
-<script src="natverk.js?v=25"></script>
-<script src="../platforms/hinder.js?v=25"></script>
-<script src="../platforms/flera.js?v=25"></script>
-<script src="../platforms/banor.js?v=25"></script>
-<script src="spel/varld.js?v=25"></script>
-<script src="spel/loppbanor.js?v=25"></script>
-<script src="kontroll.js?v=25"></script>
-<script src="kontroll-lopp.js?v=25"></script>
+<script src="installningar.js?v=26"></script>
+<script src="natverk.js?v=26"></script>
+<script src="../platforms/hinder.js?v=26"></script>
+<script src="../platforms/flera.js?v=26"></script>
+<script src="../platforms/banor.js?v=26"></script>
+<script src="spel/varld.js?v=26"></script>
+<script src="spel/loppbanor.js?v=26"></script>
+<script src="kontroll.js?v=26"></script>
+<script src="kontroll-lopp.js?v=26"></script>
+<script src="kontroll-fler.js?v=26"></script>
+<script src="spel/darttavla.js?v=26"></script>
+<script src="kontroll-dart.js?v=26"></script>
 </body>
 </html>

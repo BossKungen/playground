@@ -45,7 +45,7 @@ playground/
 │   └── SPEC.md         ← planen för spelet
 └── minispelskaos/
     ├── index.html      ← den stora skärmen (skarm.js styr den)
-    ├── spelare.html    ← handkontrollen i mobilen (kontroll.js styr den)
+    ├── spelare.html    ← handkontrollen i mobilen (kontroll.js och kontroll-….js styr den)
     ├── installningar.js ← alla siffror man kan ändra
     ├── natverk.js      ← så hittar mobilerna och skärmen varandra
     ├── rit.js          ← ritverktyg, figurer och ljud
@@ -205,13 +205,13 @@ Ett partyspel för upp till 5 spelare. Spelet syns på datorn, och varje spelare
 
 ## 🎉 Minispelskaos
 
-Ett partyspel för upp till 6 spelare: sex snabba minispel med topplista efter varje. Se `minispelskaos/SPEC.md`.
+Ett partyspel för upp till 6 spelare: elva snabba minispel med topplista efter varje. Se `minispelskaos/SPEC.md`.
 
 1. Öppna Minispelskaos på datorn eller en surfplatta. En QR-kod och fem siffror visas.
 2. Kompisarna skannar koden med mobilen, skriver sitt namn och trycker *Gå med*.
 3. Tryck **Starta**.
 
-Minispelen är Stoppa klockan, Färgföljden, Rulla nära kanten, Färgjakten, Kapplöpningen och Snöbollskriget. Sista spelet ger dubbla poäng. Alla behöver internet.
+Minispelen är Stoppa klockan, Log Dodge, Färgföljden, Tyst som en mus, Rulla nära kanten, Drag Race, Färgjakten, Hot Potato, Dart, Penguin Sumo och Snöbollskriget. Kapplöpningen är pausad. Alles Minispelskaos ingår här, och mappen `alles-minispelskaos/` skickar bara gamla länkar vidare. Sista spelet ger dubbla poäng. Alla behöver internet.
 
 ## När du ändrar i flera filer samtidigt
 Webbläsaren sparar gamla skriptfiler en stund. Blandas de med nya kan spelet bli tomt. Därför har skripten i Platforms och Minispelskaos ett versionsnummer, till exempel `kompisar.js?v=22`. Höj numret i `platforms/index.html`, `minispelskaos/index.html` och `minispelskaos/spelare.html` när du ändrar i en av skriptfilerna.

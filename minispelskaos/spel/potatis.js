@@ -18,7 +18,7 @@ const POTATISBANA = [
   "########################",
 ];
 SPELEN.push({
-  id: "potatis", namn: "Hot Potato", ikon: "🥔", farg: "#8a4b12",
+  id: "potatis", minst: 2, namn: "Hot Potato", ikon: "🥔", farg: "#8a4b12",
   regler: ["Har du potatisen? Spring på någon annan så får den potatisen!", "Ingen vet när den smäller, men den tickar snabbare och snabbare. Akta brunsåsen, den är trög. Sist kvar vinner."],
   skapa(spelarna, kaos) {
     const P = INST.potatis, fx = effekter(), start = nedrakning();

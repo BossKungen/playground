@@ -11,6 +11,8 @@ const FOLJDFARGER = [["#ff4d5e", "Röd"], ["#3d8bff", "Blå"], ["#ffd02e", "Gul"
 const JAKTFARGER = ["#f0283c", "#1f6bff", "#ffd21f", "#17b355", "#9a3df0", "#ffffff"];           // som i fargjakt.js
 
 let rum = null, vy = { s: "" };
+// Varje minispel kan lägga till sig själv här. Se kontroll-fler.js och kontroll-dart.js.
+const SIDA = {}, HORN = {}, VARV = {}, TANGENT = {}, SLAPP = [];   // sida i spelare.html, text uppe till höger, varje bild, tangentbord, släpp allt
 
 // ---------- GÅ MED ----------
 const spara = (lager, k, v) => { try { lager.setItem(k, v); } catch (fel) {} };
@@ -99,10 +101,10 @@ function visaVy(ny) {
   $("minFigur").src = $("tFigur").src = `grafik/character_${FIGURER[vy.jag] || "green"}_front.png`;
   visaNamnet();
   $("kontroll").classList.toggle("lopp", vy.s === "lopp");
-  const text = TEXTVYER[vy.s] && TEXTVYER[vy.s](vy), sida = text ? "text" : vy.s;
+  const text = TEXTVYER[vy.s] && TEXTVYER[vy.s](vy), sida = text ? "text" : SIDA[vy.s] || vy.s;
   for (const v of document.querySelectorAll(".vy")) v.classList.toggle("doljd", v.dataset.s !== sida);
   document.body.style.background = (text && text.farg) || "";
-  $("poang").textContent = vy.s === "sno" ? vy.p : "";
+  $("poang").textContent = vy.s === "sno" ? vy.p : HORN[vy.s] ? HORN[vy.s](vy) : "";
   if (vy.s !== forra.s) slappAllt();
   if (text) {
     $("tIkon").textContent = text.ikon || "";
@@ -223,7 +225,7 @@ function ritaJakt() {
   $("jaktText").textContent = f < 0 ? "Kolla färgen på den stora skärmen!" : "";
 }
 
-// ---------- SNÖBOLLSKRIGET ----------
+// ---------- SNÖBOLLSKRIGET (spaken här går bara åt fyra håll) ----------
 const RADIE = 56;
 let spakId = null, spakStart = { x: 0, y: 0 }, kastKlar = 0;
 function placeraSpak(p, dx = 0, dy = 0) {
@@ -258,15 +260,17 @@ tryckbar($("kasta"), () => {
   kastKlar = nu() + vy.paus * 1000;
   rum.handelse({ t: "kasta" });
 });
-function slappAllt() { if (spakId !== null) slappSpaken(); }
+function slappAllt() { if (spakId !== null) slappSpaken(); for (const f of SLAPP) f(); }
 
 // Med tangentbord, för att testa på en dator
 const nere = {};
 function tangent(e) {
   if (e.target.tagName === "INPUT" || !rum || !vy.s) return;
   const ner = e.type === "keydown";
+  if (TANGENT[vy.s] && (e.key === " " || e.key.startsWith("Arrow"))) e.preventDefault();
   if (ner && e.repeat) return;
   nere[e.key] = ner;
+  if (TANGENT[vy.s]) TANGENT[vy.s](e.key.length === 1 ? e.key.toLowerCase() : e.key, ner);
   if (vy.s === "lopp") lopp.tangent(e.key, ner);
   if (vy.s === "sno") {
     const x = (nere.ArrowRight ? 1 : 0) - (nere.ArrowLeft ? 1 : 0), y = x ? 0 : (nere.ArrowDown ? 1 : 0) - (nere.ArrowUp ? 1 : 0);
@@ -284,6 +288,7 @@ function varv() {
     if (vy.s === "rulla" && laddar !== null && !rullad) $("matning").style.transform = `scaleY(${matarkraft()})`;
     if (vy.s === "jakt") ritaJakt();
     if (vy.s === "lopp") lopp.varv();
+    if (VARV[vy.s]) VARV[vy.s](vy);
     if (vy.s === "sno") {
       const a = klamp(1 - (kastKlar - nu()) / 1000 / vy.paus, 0, 1) * 360;
       $("kasta").style.background = `conic-gradient(#fff ${a}deg, #7f9fc4 ${a}deg)`;

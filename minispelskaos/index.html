@@ -41,15 +41,15 @@
   button:focus-visible, a:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
 
   /* ---------- lobbyn ---------- */
-  #lobby { gap: 2.6vh; }
+  #lobby { gap: 1.9vh; padding-top: 44px; }
   .ga-med { display: flex; align-items: center; justify-content: center; gap: 4vw; }
-  #qr { width: min(34vh, 38vw); height: min(34vh, 38vw); border-radius: 18px; background: #fff; }
+  #qr { width: min(31vh, 38vw); height: min(31vh, 38vw); border-radius: 18px; background: #fff; }
   .hur { flex: 0 1 auto; text-align: left; font-size: clamp(17px, 2.6vmin, 26px); line-height: 1.35; max-width: 24em; }
   .hur p { margin: 0 0 0.5em; }
   #adress { font-weight: 700; color: #ffd23f; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
   #kod { font-size: clamp(54px, 11vmin, 120px); font-weight: 900; line-height: 1; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
   #platser { display: grid; grid-template-columns: repeat(6, minmax(0, 150px)); gap: 12px; width: min(94vw, 960px); justify-content: center; }
-  .plats { position: relative; background: #35197a; border-radius: 18px; padding: 8px 4px 10px; min-height: min(17vh, 19vw); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; font-weight: 800; font-size: clamp(14px, 2.3vmin, 21px); }
+  .plats { position: relative; background: #35197a; border-radius: 18px; padding: 8px 4px 10px; min-height: min(16vh, 19vw); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; font-weight: 800; font-size: clamp(14px, 2.3vmin, 21px); }
   .plats.tom { background: none; border: 3px dashed #4d2f9c; color: #8f78cc; justify-content: center; }
   .plats img { width: min(12vh, 100%); animation: in 0.35s ease-out; }
   .plats.borta { opacity: 0.45; }
@@ -146,23 +146,31 @@
 
 <script src="lib/peerjs.min.js"></script>
 <script src="lib/qrcode.js"></script>
-<script src="installningar.js?v=25"></script>
-<script src="natverk.js?v=25"></script>
-<script src="rit.js?v=25"></script>
-<script src="spel/klockan.js?v=25"></script>
-<script src="spel/fargfoljd.js?v=25"></script>
-<script src="spel/rulla.js?v=25"></script>
-<script src="spel/fargjakt.js?v=25"></script>
-<script src="../platforms/hinder.js?v=25"></script>
-<script src="../platforms/flera.js?v=25"></script>
-<script src="../platforms/banor.js?v=25"></script>
-<script src="spel/varld.js?v=25"></script>
-<script src="spel/loppbanor.js?v=25"></script>
+<script src="installningar.js?v=26"></script>
+<script src="natverk.js?v=26"></script>
+<script src="rit.js?v=26"></script>
+<!-- Spelen kommer i den här ordningen. Det sista ger dubbla poäng. -->
+<script src="spel/darttavla.js?v=26"></script>
+<script src="spel/klockan.js?v=26"></script>
+<script src="spel/stockar.js?v=26"></script>
+<script src="spel/fargfoljd.js?v=26"></script>
+<script src="spel/mus.js?v=26"></script>
+<script src="spel/rulla.js?v=26"></script>
+<script src="spel/drag.js?v=26"></script>
+<script src="spel/fargjakt.js?v=26"></script>
+<script src="spel/potatis.js?v=26"></script>
+<script src="spel/dart.js?v=26"></script>
+<script src="spel/sumo.js?v=26"></script>
+<script src="../platforms/hinder.js?v=26"></script>
+<script src="../platforms/flera.js?v=26"></script>
+<script src="../platforms/banor.js?v=26"></script>
+<script src="spel/varld.js?v=26"></script>
+<script src="spel/loppbanor.js?v=26"></script>
 <!-- Kapplöpningen är pausad. Ta bort pilarna runt raden för att få tillbaka den:
-<script src="spel/kapplopp.js?v=25"></script>
+<script src="spel/kapplopp.js?v=26"></script>
 -->
-<script src="spel/arena.js?v=25"></script>
-<script src="spel/snoboll.js?v=25"></script>
-<script src="skarm.js?v=25"></script>
+<script src="spel/arena.js?v=26"></script>
+<script src="spel/snoboll.js?v=26"></script>
+<script src="skarm.js?v=26"></script>
 </body>
 </html>
