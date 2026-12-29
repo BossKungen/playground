@@ -120,6 +120,23 @@ const INST = {
       mest: 0.32,
     },
   },
+  duell: {                     // DUELLEN
+    skott: 3,                  // skott var i varje duell
+    rundTid: 18,               // sekunder man har på sig att skjuta dem
+    extraTid: 8,               // sekunder för skiljeskottet när det är lika
+    laddTid: 0.6,              // sekunder mellan två skott
+    tradTid: 4,                // sekunder som turneringsträdet visas
+    visaTid: 3,                // sekunder som resultatet visas
+    rorelse: [                 // så rör sig tavlan i kvartsfinal, semifinal och final (1 = halva tavlan)
+      { sidled: 0, hojdled: 0, varv: 5 },          // varv = sekunder fram och tillbaka
+      { sidled: 0.35, hojdled: 0, varv: 5 },
+      { sidled: 0.4, hojdled: 0.14, varv: 5 },
+    ],
+    datorSpridning: [0.3, 0.24, 0.19],             // mindre = datorspelarna skjuter bättre
+    darr: {                    // hur mycket siktet darrar, som i Dart
+      start: 0.2, lugn: 0.07, lugnEfter: 1.4, trottEfter: 5, mest: 0.25,
+    },
+  },
 };
 
 // Drag Race: vilket fält stod nålen i? (samma på den stora skärmen och i mobilen)

@@ -1,7 +1,7 @@
 # Minispelskaos – spec, version 2
 
 ## Idén i en mening
-Upp till **sex spelare** tävlar i **elva snabba minispel** på en gemensam stor skärm, med **mobilen eller surfplattan som handkontroll**. Det ska vara kul från 9 år och uppåt.
+Upp till **sex spelare** tävlar i **tolv snabba minispel** på en gemensam stor skärm, med **mobilen eller surfplattan som handkontroll**. Det ska vara kul från 9 år och uppåt.
 
 ---
 
@@ -32,6 +32,7 @@ Man kan välja bort minispel i lobbyn. Hot Potato och Penguin Sumo kräver minst
 | 🪵 **Log Dodge** | HOPPA över bruna stockar på marken, DUCKA för orange som flyger. Tryck när stocken är i den ljusa zonen. Allt snabbare, en träff och du är ute | Sist kvar |
 | 🐭 **Tyst som en mus** | Håll in SMYG. Katten vänder sig om, ibland på låtsas. Rör du dig då får du börja om | Först till osten |
 | 🏎️ **Drag Race** | Tryck när nålen är i det lilla gröna fältet. Grönt ger turbo, gult är okej, orange och utanför bromsar. Första trycket är i nedräkningen och ger raketstart. Fem växlingar | Först i mål |
+| 🔫 **Duellen** | Turnering i prickskytte: kvartsfinal, semifinal och final. Dra siktet och tryck på SKJUT. Tre skott var i varje duell, 10 poäng mitt i prick | Den som vinner finalen |
 | 🥔 **Hot Potato** | Spring runt på en bana med väggar och trög brunsås. Spring på någon för att ge bort potatisen. Ingen vet när den smäller. Högst tre spelare: två liv var, annars ett | Sist kvar |
 | 🎯 **Dart** | Håll in, dra siktet och släpp för att kasta. Alla kastar samtidigt på samma tavla: tre rundor med tre pilar | Flest poäng |
 | 🐧 **Penguin Sumo** | Alla siktar och laddar samtidigt i fem sekunder, i hemlighet. Sedan skjuts alla iväg på en gång. Isflaket smälter efter varje skott. Tre ronder | Flest vunna ronder |
@@ -47,6 +48,14 @@ Har flera lika många ronder i *Penguin Sumo* avgör hur länge man klarade sig.
 - Handen darrar mest i början, är stadigast efter ungefär en sekund och blir trött efter knappt tre.
 - Poäng som på en riktig tavla: fältets siffra, gånger två i ytterringen, gånger tre i mellanringen, 25 och 50 i mitten. Ringarna är bredare än på riktigt, så att de går att träffa på en mobil.
 - Varje runda tar högst 16 sekunder. Pilar man inte hinner kasta ger inga poäng.
+
+## Duellen
+- Turneringen har åtta platser. Datorspelare tar de tomma, så den går att spela ensam. Spelarna lottas så att de möts så sent som möjligt.
+- Alla dueller i en omgång skjuts samtidigt, tre skott var på högst 18 sekunder.
+- Tavlan har tio ringar: 10 poäng mitt i prick, 1 längst ut och 0 utanför.
+- Tavlan står still i kvartsfinalen, åker åt sidorna i semifinalen och i en åtta i finalen. Datorspelarna skjuter också bättre för varje omgång.
+- Lika? Då skjuter båda ett skott till, och närmast mitten vinner.
+- Är alla riktiga spelare utslagna avgörs resten direkt. Man placeras efter hur långt man kom, och sedan efter poängen i sin sista duell.
 
 ## Kapplöpningen
 - **Hindren** är rasande plattor, studsmattor, rörliga plattformar, taggar och flygande bin. Var och en har sin egen kopia av banan, så plattorna rasar bara för en själv.
@@ -69,6 +78,7 @@ Har flera lika många ronder i *Penguin Sumo* avgör hur länge man klarade sig.
 | Drag Race | Mellanslag |
 | Hot Potato | Pilar eller WASD |
 | Dart | Håll in mellanslag, styr med pilarna och släpp för att kasta |
+| Duellen | Sikta med pilarna och skjut med mellanslag |
 | Penguin Sumo | Pilar eller WASD siktar, håll in mellanslag för att ladda |
 | Snöbollskriget | Pilar |
 
