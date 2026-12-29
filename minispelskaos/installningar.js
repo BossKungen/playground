@@ -120,6 +120,13 @@ const INST = {
       mest: 0.32,
     },
   },
+  bowling: {                   // BOWLING
+    rundor: 3,                 // två kast i varje runda
+    rundTid: 22,               // sekunder man har på sig för båda kasten
+    strike: 10,                // extra poäng när alla ramlar på första kastet …
+    sparr: 5,                  // … och när resten ramlar på det andra
+    snett: 0.5,                // hur mycket ett snett svep märks. Lägre = lättare
+  },
   duell: {                     // DUELLEN
     skott: 3,                  // skott var i varje duell
     rundTid: 18,               // sekunder man har på sig att skjuta dem

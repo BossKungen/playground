@@ -1,7 +1,7 @@
 // RULLA NÄRA KANTEN: håll in så växer mätaren, släpp så rullar bollen. Bästa av tre försök.
 const kraft = (sekunder) => klamp(sekunder / INST.rulla.matarTid, 0, 1);     // samma mätare på båda skärmarna
 SPELEN.push({
-  id: "rulla", namn: "Rulla nära kanten", ikon: "🎳", farg: "#7a2c12",
+  id: "rulla", namn: "Rulla nära kanten", ikon: "🟠", farg: "#7a2c12",
   regler: ["Håll in knappen så växer mätaren. Släpp för att rulla bollen.", "Närmast kanten vinner, men rullar du över räknas inte försöket. Du har tre försök."],
   skapa(spelarna, kaos) {
     const R = INST.rulla;
